@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "960061591459",
+    "project_id": "movieticketalert",
+    "storage_bucket": "movieticketalert.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:960061591459:android:0ce834a08c6fcf19ae1416",
+        "android_client_info": {
+          "package_name": "com.movieticketalert.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDpYiarlO-dW3NuN_SQ4wTEU-uCkJd2VZ4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
