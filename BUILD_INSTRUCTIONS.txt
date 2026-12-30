@@ -1,0 +1,18 @@
+Movie Ticket Alert App — Android Studio project
+
+This is a native Android app project (Kotlin). It currently provides:
+- Any movie name
+- Prasads, Allu Cinemas Dolby, and all Hyderabad theatres selections
+- Booking-open and seat-release alert preferences
+- Local saving of the selected watchlist
+
+It is not yet a live ticket monitoring service. BookMyShow data access, seat change detection, backend hosting, and Telegram/push notifications must be integrated and tested before alerts can be advertised as live.
+
+Build an APK:
+1. Install Android Studio on a computer.
+2. Open this folder as an existing project.
+3. Allow Gradle sync and install the Android SDK Platform 35 if prompted.
+4. Select Build > Build Bundle(s) / APK(s) > Build APK(s).
+5. The debug APK will be under app/build/outputs/apk/debug/app-debug.apk.
+
+This environment does not have Android SDK/Gradle installed, so an APK could not be compiled here. The project source is provided for Android Studio.
