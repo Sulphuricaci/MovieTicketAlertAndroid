@@ -184,7 +184,22 @@ class BmsMonitorWorker(
                 connection.setRequestProperty("User-Agent", "Mozilla/5.0")
 
                 val page = try {
-                    if (connection.responseCode !in 200..299) {
+                    val status = connection.responseCode
+                    val contentType = connection.contentType ?: "unknown"
+                    if (status !in 200..299) {
+                        val errorBody = try {
+                            (connection.errorStream ?: connection.inputStream)
+                                .bufferedReader().use { it.readText().take(500) }
+                        } catch (_: Exception) { "" }
+                        android.util.Log.w(
+                            "BmsMonitorWorker",
+                            "BMS request failed: HTTP $status, contentType=$contentType, body=$errorBody"
+                        )
+                        prefs.edit()
+                            .putString("bms_last_status", "HTTP $status")
+                            .putString("bms_last_error", errorBody)
+                            .putLong("bms_last_checked", System.currentTimeMillis())
+                            .apply()
                         continue
                     }
                     connection.inputStream.bufferedReader().use {
@@ -194,8 +209,16 @@ class BmsMonitorWorker(
                     connection.disconnect()
                 }
 
-                if (page.isBlank()) continue
+                if (page.isBlank()) {
+                    android.util.Log.w("BmsMonitorWorker", "BMS returned an empty page")
+                    prefs.edit().putString("bms_last_status", "Empty response")
+                        .putLong("bms_last_checked", System.currentTimeMillis()).apply()
+                    continue
+                }
                 successfulChecks++
+                prefs.edit().putString("bms_last_status", "Page loaded; seat availability not verified")
+                    .putString("bms_last_error", "")
+                    .putLong("bms_last_checked", System.currentTimeMillis()).apply()
 
                 val hash = MessageDigest.getInstance("SHA-256")
                     .digest(page.toByteArray())
