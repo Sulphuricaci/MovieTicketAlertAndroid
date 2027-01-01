@@ -65,6 +65,11 @@ class MainActivity : Activity() {
     private var searchRunnable: Runnable? = null
     private var isSelectingMovie = false
 
+    private lateinit var theatreSuggestions: LinearLayout
+
+private val theatreSearchHandler = Handler(Looper.getMainLooper())
+private var theatreSearchRunnable: Runnable? = null
+private var isSelectingTheatre = false
     private var city = "Hyderabad"
     private var currentTab = "Home"
 
@@ -349,6 +354,20 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(-1, dp(48))
         )
 
+        theatreSuggestions = LinearLayout(this).apply {
+    orientation = LinearLayout.VERTICAL
+    visibility = View.GONE
+    background = rounded(panel, 10)
+}
+
+page.addView(
+    theatreSuggestions,
+    LinearLayout.LayoutParams(-1, -2).apply {
+        topMargin = dp(4)
+    }
+)
+
+setupTheatreAutocomplete()
         addSpace(page, 7)
 
         page.addView(makeButton("ADD THEATRE", Color.rgb(55, 63, 80)) {
