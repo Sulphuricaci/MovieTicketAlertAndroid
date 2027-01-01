@@ -1,3 +1,4 @@
+import { ownsDevice } from "./_auth.js";
 import { neon } from "@neondatabase/serverless";
 
 export default async function handler(req, res) {
@@ -25,6 +26,7 @@ export default async function handler(req, res) {
           error: "Required fields missing"
         });
       }
+      if (!(await ownsDevice(req, res, sql, deviceId))) return;
 
       const saved = [];
 
@@ -72,6 +74,7 @@ export default async function handler(req, res) {
           error: "Required fields missing"
         });
       }
+      if (!(await ownsDevice(req, res, sql, deviceId))) return;
 
       const rows = await sql`
         UPDATE movie_alerts
@@ -96,6 +99,7 @@ export default async function handler(req, res) {
           error: "device_id required"
         });
       }
+      if (!(await ownsDevice(req, res, sql, deviceId))) return;
 
       const alerts = await sql`
         SELECT id, movie_name, city, source, theatre, active
