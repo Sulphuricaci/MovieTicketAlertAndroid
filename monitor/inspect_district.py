@@ -45,7 +45,7 @@ async def main():
             candidates = []
             for item in links:
                 href = item.get("href", "")
-                match = re.search(r"/movies/([a-z0-9-]+?)-movie-tickets(?:-in-[a-z0-9-]+?)?-(MV\\d+)", href, re.I)
+                match = re.search(r"/movies/([a-z0-9-]+?)-movie-tickets(?:-in-[a-z0-9-]+?)?-(MV\d+)", href, re.I)
                 if match and slugify(match.group(1)).startswith(movie_slug):
                     candidates.append((item, match))
             if not candidates:
