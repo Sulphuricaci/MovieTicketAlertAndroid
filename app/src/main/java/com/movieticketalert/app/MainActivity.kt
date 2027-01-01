@@ -1120,6 +1120,7 @@ private fun showTheatreSuggestions(
                     background = rounded(tfiRed, 10)
 
                     setOnClickListener {
+                        deactivateBackendAlert(alert)
                         savedAlerts.remove(alert)
                         persistAlerts()
                         renderTab(currentTab)
@@ -1527,6 +1528,54 @@ private fun showTheatreSuggestions(
                     else "Backend sync failed. Phone alert is saved.",
                     Toast.LENGTH_LONG
                 ).show()
+            }
+        }.start()
+    }
+
+
+    private fun deactivateBackendAlert(alert: String) {
+        val parts = alert.split("|", limit = 4)
+        if (parts.size < 4) return
+
+        val movie = parts[0].trim()
+        val theatres = parts[1].split(",").map { it.trim() }.filter { it.isNotBlank() }
+        val sources = parts[2].split(",").map { it.trim() }.filter { it.isNotBlank() }
+        val alertCity = parts[3].trim()
+        val deviceId = prefs.getString("device_id", null) ?: return
+
+        Thread {
+            for (theatre in theatres) {
+                for (source in sources) {
+                    var connection: HttpURLConnection? = null
+                    try {
+                        connection = (URL(
+                            "https://movieticketalertandroid.vercel.app/api/alerts"
+                        ).openConnection() as HttpURLConnection).apply {
+                            requestMethod = "DELETE"
+                            connectTimeout = 12000
+                            readTimeout = 12000
+                            doOutput = true
+                            setRequestProperty("Content-Type", "application/json")
+                        }
+
+                        val body = JSONObject().apply {
+                            put("device_id", deviceId)
+                            put("movie_name", movie)
+                            put("city", alertCity)
+                            put("theatre", theatre)
+                            put("source", source)
+                        }
+
+                        connection.outputStream.use { output ->
+                            output.write(body.toString().toByteArray(Charsets.UTF_8))
+                        }
+                        connection.responseCode
+                    } catch (e: Exception) {
+                        // Local removal remains in place; backend can be reconciled later.
+                    } finally {
+                        connection?.disconnect()
+                    }
+                }
             }
         }.start()
     }
