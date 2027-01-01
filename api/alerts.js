@@ -16,7 +16,7 @@ export default async function handler(req, res) {
       const city = String(body?.city || "").trim();
       const theatre = String(body?.theatre || "").trim();
       const sources = Array.isArray(body?.sources)
-        ? body.sources
+        ? [...new Set(body.sources.map(value => String(value).trim()))]
         : [];
 
       if (!deviceId || !movie || !city || !theatre || !sources.length) {
@@ -26,27 +26,33 @@ export default async function handler(req, res) {
         });
       }
 
-      const inserted = [];
+      const saved = [];
 
-      for (const item of sources) {
-        const source = String(item).trim();
-
+      for (const source of sources) {
         if (!["BookMyShow", "District"].includes(source)) continue;
 
         const rows = await sql`
           INSERT INTO movie_alerts
           (device_id, movie_name, city, source, theatre)
           VALUES (${deviceId}, ${movie}, ${city}, ${source}, ${theatre})
+          ON CONFLICT (
+            device_id,
+            (lower(movie_name)),
+            (lower(city)),
+            (lower(source)),
+            (lower(theatre))
+          ) WHERE active = TRUE
+          DO UPDATE SET updated_at = NOW()
           RETURNING id, movie_name, city, source, theatre, active
         `;
 
-        inserted.push(rows[0]);
+        if (rows[0]) saved.push(rows[0]);
       }
 
-      return res.status(201).json({
+      return res.status(200).json({
         ok: true,
-        saved: inserted.length,
-        alerts: inserted
+        saved: saved.length,
+        alerts: saved
       });
     }
 
@@ -74,6 +80,7 @@ export default async function handler(req, res) {
     res.setHeader("Allow", "GET, POST");
     return res.status(405).json({ ok: false });
   } catch (error) {
+    console.error("movie_alerts_api_error", error);
     return res.status(500).json({
       ok: false,
       error: "Database operation failed"
