@@ -236,46 +236,91 @@ private var isSelectingTheatre = false
 }
 
     private fun showHome() {
-        showHeader()
+    showHeader()
 
-        val hero = card()
-        hero.addView(addText(
-            LinearLayout(this), "It All Starts Here!", 23f, white, true
-        ))
-        hero.addView(addText(
-            LinearLayout(this),
-            "Movies, shows and ticket alerts in one place.",
-            13f, muted, false
-        ))
-        hero.addView(spaceView(10))
-        hero.addView(makeButton("CHOOSE CITY", accent) { chooseCity() })
-        page.addView(hero)
-
-        addSpace(page, 14)
-
-        val banner = card()
-        banner.addView(addText(
-            LinearLayout(this),
-            "Discover movies around you", 16f, white, true
-        ))
-        banner.addView(addText(
-            LinearLayout(this),
-            "Search movies and theatres to create alerts.",
-            12f, muted, false
-        ))
-        page.addView(banner)
-
-        addSpace(page, 18)
-        showAlertForm()
-        addSpace(page, 16)
-        showActiveAlerts()
-        addSpace(page, 12)
-
-        addText(
-            page,
-            "Note: Public listing changes are not proof of ticket availability. Exact seat counts require verified seat-map data.",
-            11f, muted, false
+    val hero = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(20), dp(24), dp(20), dp(22))
+        background = rounded(
+            Color.rgb(35, 12, 20), 22
         )
+    }
+
+    hero.addView(TextView(this).apply {
+        text = "THE BIG SCREEN EXPERIENCE"
+        textSize = 10f
+        letterSpacing = 0.2f
+        setTextColor(gold)
+    })
+
+    addSpace(hero, 12)
+
+    hero.addView(TextView(this).apply {
+        text = "Your Movie.\nYour Theatre.\nYour Ticket Alert."
+        textSize = 27f
+        typeface = android.graphics.Typeface.DEFAULT_BOLD
+        setTextColor(white)
+        setLineSpacing(dp(3).toFloat(), 1f)
+    })
+
+    addSpace(hero, 10)
+
+    hero.addView(TextView(this).apply {
+        text = "Never miss the moment tickets go live."
+        textSize = 13f
+        setTextColor(muted)
+    })
+
+    addSpace(hero, 18)
+
+    hero.addView(makeButton("🎬  CHOOSE YOUR CITY", tfiRed) {
+        chooseCity()
+    })
+
+    page.addView(hero)
+
+    addSpace(page, 20)
+
+    addText(
+        page, "YOUR CINEMA EXPERIENCE", 17f, gold, true
+    )
+
+    addSpace(page, 10)
+
+    val banner = card()
+
+    banner.addView(TextView(this).apply {
+        text = "🎟  MOVIE TICKET ALERTS"
+        textSize = 18f
+        typeface = android.graphics.Typeface.DEFAULT_BOLD
+        setTextColor(white)
+    })
+
+    addSpace(banner, 7)
+
+    banner.addView(TextView(this).apply {
+        text = "Search any movie and theatre. Select BookMyShow or District and save your alert."
+        textSize = 13f
+        setTextColor(muted)
+    })
+
+    page.addView(banner)
+
+    addSpace(page, 18)
+
+    showAlertForm()
+
+    addSpace(page, 18)
+
+    showActiveAlerts()
+
+    addSpace(page, 12)
+
+    addText(
+        page,
+        "Powered by your love for Telugu cinema ❤️",
+        11f, muted, false
+    )
     }
 
     private fun showMovies() {
