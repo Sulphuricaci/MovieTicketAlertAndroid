@@ -1438,10 +1438,11 @@ private fun showTheatreSuggestions(
             return
         }
 
-                savedAlerts.add(
+         savedAlerts.add(
             "${name.replace('|', ' ')}|" +
-            "${places.joinToString(", ")}|" +
-            "${sources.joinToString(", ")}"
+            "${places.joinToString(", ").replace('|', ' ')}|" +
+            "${sources.joinToString(", ")}|" +
+            "${city.replace('|', ' ')}"
         )
 
         persistAlerts()
