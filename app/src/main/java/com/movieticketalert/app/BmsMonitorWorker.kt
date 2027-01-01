@@ -86,7 +86,90 @@ class BmsMonitorWorker(
             val source = target.first
             val citySlug = target.second
             val pageUrl = target.third
+            if (source == "District") {
+                for (alert in alerts) {
+                    val parts = alert.split("|", limit = 4)
+                    val movieName = parts.getOrElse(0) { "" }.trim()
+                    val selectedTheatres = parts.getOrElse(1) { "" }
+                        .split(",")
+                        .map { it.trim() }
+                        .filter { it.isNotBlank() }
 
+                    val selectedSources = parts.getOrElse(2) { "" }
+                        .split(",").map { it.trim() }
+
+                    val alertCity = parts.getOrElse(3) { "" }.trim()
+
+                    val alertCitySlug = when (alertCity.lowercase(Locale.ROOT)) {
+                        "hyderabad" -> "hyderabad"
+                        "warangal", "hanamkonda", "hanumakonda" -> "warangal"
+                        else -> null
+                    }
+
+                    if (
+                        alertCitySlug != citySlug ||
+                        !selectedSources.contains("District") ||
+                        movieName.isBlank()
+                    ) continue
+
+                    try {
+                        val shows = DistrictAvailabilityChecker.check(
+                            movieName,
+                            alertCity
+                        )
+
+                        if (shows.isNotEmpty()) successfulChecks++
+
+                        for (show in shows) {
+                            val showTheatre = show.theatre
+                                .lowercase(Locale.ROOT)
+                                .replace(Regex("\\s+"), " ")
+                                .trim()
+
+                            val theatreMatches = selectedTheatres.any { selected ->
+                                val name = selected.lowercase(Locale.ROOT)
+                                    .replace(Regex("\\s+"), " ")
+                                    .trim()
+
+                                name.isNotBlank() &&
+                                    name != "not specified" &&
+                                    (name == showTheatre ||
+                                     name.contains(showTheatre) ||
+                                     showTheatre.contains(name))
+                            }
+
+                            if (!theatreMatches) continue
+
+                            val available = show.seats
+                                ?: show.areas.sumOf { it.available }
+
+                            val stateKey = (
+                                "district_" + movieName + "_" +
+                                show.theatre + "_" + show.date + "_" +
+                                show.time + "_" + show.language + "_" +
+                                show.format
+                            ).hashCode().toString()
+
+                            val previous = prefs.getInt(stateKey, -1)
+
+                            if (show.bookable && available > 0 &&
+                                (previous <= 0 || available > previous)
+                            ) {
+                                sendDistrictAvailabilityNotification(
+                                    movieName,
+                                    show
+                                )
+                            }
+
+                            prefs.edit().putInt(stateKey, available).apply()
+                        }
+                    } catch (e: Exception) {
+                        // Continue with other saved alerts.
+                    }
+                }
+
+                continue
+            }
             try {
                 val connection =
                     URL(pageUrl).openConnection() as HttpURLConnection
