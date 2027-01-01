@@ -85,17 +85,39 @@ private var isSelectingTheatre = false
         }
 
         city = prefs.getString("city", "Hyderabad") ?: "Hyderabad"
+        val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser!!.uid
+        val owner = prefs.getString("owner_uid", null)
+        if (owner != null && owner != uid) clearLocalAccountData()
+        prefs.edit().putString("owner_uid", uid).apply()
+
         savedAlerts.addAll(
             prefs.getStringSet("alerts", emptySet()) ?: emptySet()
         )
+        val before = savedAlerts.toSet()
         CloudAccountSync.restoreAlerts(this) { cloudAlerts ->
-            savedAlerts.addAll(cloudAlerts)
+            if (com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid != uid) return@restoreAlerts
+            // First run imports local alerts once; afterwards the cloud list wins.
+            val imported = prefs.getBoolean("cloud_imported", false)
+            val added = savedAlerts - before
+            val removed = before - savedAlerts
+            val merged = (if (imported) cloudAlerts else cloudAlerts + before) + added - removed
+            (before - merged).forEach { deactivateBackendAlert(it) }
+            savedAlerts.clear()
+            savedAlerts.addAll(merged)
             persistAlerts()
-            if (savedAlerts.isNotEmpty()) {
-                CloudAccountSync.syncAlerts(this, savedAlerts.toSet())
-                renderTab("Home")
-                startMonitoring()
+            prefs.edit().putBoolean("cloud_imported", true).apply()
+            if (merged != cloudAlerts) CloudAccountSync.syncAlerts(this, savedAlerts.toSet())
+            // Re-register restored alerts under this device's ID (server upserts).
+            savedAlerts.forEach { alert ->
+                val p = alert.split("|", limit = 4)
+                if (p.size == 4) {
+                    syncAlertToBackend(p[0], p[1].split(",").map { it.trim() },
+                        p[2].split(",").map { it.trim() }, p[3])
+                }
             }
+            renderTab(currentTab)
+            if (savedAlerts.isNotEmpty()) startMonitoring()
+            else WorkManager.getInstance(this).cancelAllWork()
         }
 
         createNotificationChannel()
@@ -1703,9 +1725,16 @@ private fun showTheatreSuggestions(
                 .setTitle("Sign out?")
                 .setMessage("Your cloud-saved alerts remain linked to your account.")
                 .setPositiveButton("SIGN OUT") { _, _ ->
+                    WorkManager.getInstance(this).cancelAllWork()
+                    savedAlerts.forEach { deactivateBackendAlert(it) }
+                    savedAlerts.clear()
+                    clearLocalAccountData()
                     com.google.firebase.auth.FirebaseAuth.getInstance().signOut()
-                    startActivity(android.content.Intent(this, LoginActivity::class.java))
-                    finish()
+                    com.google.firebase.messaging.FirebaseMessaging.getInstance().deleteToken()
+                        .addOnCompleteListener {
+                            startActivity(android.content.Intent(this, LoginActivity::class.java))
+                            finish()
+                        }
                 }
                 .setNegativeButton("CANCEL", null)
                 .show()
@@ -1763,6 +1792,13 @@ private fun showTheatreSuggestions(
         renderTab("Home")
     }
 
+    private fun clearLocalAccountData() {
+        val edit = prefs.edit()
+        prefs.all.keys.filter { it.startsWith("district_") }.forEach { edit.remove(it) }
+        edit.remove("alerts").remove("device_id").remove("owner_uid")
+            .remove("cloud_imported").apply()
+    }
+
     private fun persistAlerts() {
         prefs.edit()
             .putStringSet("alerts", savedAlerts.toSet())
@@ -1772,7 +1808,8 @@ private fun showTheatreSuggestions(
     private fun syncAlertToBackend(
         movie: String,
         theatres: List<String>,
-        sources: List<String>
+        sources: List<String>,
+        alertCity: String = city
     ) {
         val deviceId = prefs.getString("device_id", null)
             ?: UUID.randomUUID().toString().also {
@@ -1803,7 +1840,7 @@ private fun showTheatreSuggestions(
                     val body = JSONObject().apply {
                         put("device_id", deviceId)
                         put("movie_name", movie)
-                        put("city", city)
+                        put("city", alertCity)
                         put("theatre", theatre)
                         put("sources", JSONArray(sources))
                     }
