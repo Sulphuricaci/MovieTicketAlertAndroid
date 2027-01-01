@@ -50,7 +50,9 @@ class BmsMonitorWorker(
                 connection.readTimeout = 15000
                 connection.setRequestProperty("User-Agent", "Mozilla/5.0")
 
-                val page = connection.inputStream.bufferedReader().use { it.readText() }
+                val page = connection.inputStream.bufferedReader().use {
+                    it.readText()
+                }
                 connection.disconnect()
 
                 if (page.isBlank()) continue
@@ -65,12 +67,21 @@ class BmsMonitorWorker(
 
                 if (oldHash != null && oldHash != hash) {
                     for (alert in alerts) {
-                        val parts = alert.split("|", limit = 2)
-                        val movieName = parts[0].trim()
+                        val parts = alert.split("|", limit = 3)
+
+                        val movieName = parts.getOrElse(0) { "" }.trim()
                         val selectedTheatres =
                             parts.getOrElse(1) { "Not specified" }.trim()
 
-                        if (movieName.isNotEmpty() &&
+                        // Old saved alerts without a source field
+                        // continue monitoring both sources.
+                        val selectedSources = parts.getOrElse(2) {
+                            "BookMyShow, District"
+                        }.split(",").map { it.trim() }
+
+                        if (
+                            selectedSources.contains(source) &&
+                            movieName.isNotEmpty() &&
                             page.contains(movieName, ignoreCase = true)
                         ) {
                             sendDetailedNotification(
@@ -86,11 +97,15 @@ class BmsMonitorWorker(
                 prefs.edit().putString(key, hash).apply()
 
             } catch (e: Exception) {
-                // Continue checking the other public page.
+                // Continue checking the other source.
             }
         }
 
-        return if (successfulChecks > 0) Result.success() else Result.retry()
+        return if (successfulChecks > 0) {
+            Result.success()
+        } else {
+            Result.retry()
+        }
     }
 
     private fun sendDetailedNotification(
@@ -121,8 +136,11 @@ class BmsMonitorWorker(
         }
 
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or
-            if (Build.VERSION.SDK_INT >= 23)
-                PendingIntent.FLAG_IMMUTABLE else 0
+            if (Build.VERSION.SDK_INT >= 23) {
+                PendingIntent.FLAG_IMMUTABLE
+            } else {
+                0
+            }
 
         val pendingIntent = PendingIntent.getActivity(
             applicationContext,
@@ -138,14 +156,15 @@ class BmsMonitorWorker(
 
         val fullMessage = """
 Movie: $movieName
-Theatre selection: $selectedTheatres
-Status: Public $source listing page changed — please verify.
-Seats: Not provided by public listing.
-Available count: Not provided by public listing.
+Source: $source
+Theatres selected: $selectedTheatres
+Status: Public listing page changed — please verify.
+Seats: Not verified
+Available count: Not available
 Updated: $updatedAt
 Booking: $pageUrl
 
-Note: Page change does not confirm ticket availability.
+Note: A page change does not confirm ticket availability.
         """.trimIndent()
 
         val builder = if (Build.VERSION.SDK_INT >= 26) {
@@ -157,7 +176,7 @@ Note: Page change does not confirm ticket availability.
         val notification = builder
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("🎬 Movie Ticket Alert • $source")
-            .setContentText("$movieName: Listing changed — tap to check")
+            .setContentText("$movieName: Listing changed — please verify")
             .setStyle(Notification.BigTextStyle().bigText(fullMessage))
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
