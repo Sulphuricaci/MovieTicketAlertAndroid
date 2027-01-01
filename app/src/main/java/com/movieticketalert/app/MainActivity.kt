@@ -855,18 +855,79 @@ private fun showTheatreSuggestions(
     }
 
     private fun showActiveAlerts() {
-        addText(page, "YOUR ACTIVE ALERTS", 16f, white, true)
-        addSpace(page, 8)
+        addSpace(page, 12)
+
+        val sectionHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+        }
+
+        sectionHeader.addView(
+            addText(
+                LinearLayout(this),
+                "🎟  YOUR ACTIVE ALERTS",
+                17f,
+                white,
+                true
+            ),
+            LinearLayout.LayoutParams(
+                0,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                1f
+            )
+        )
+
+        sectionHeader.addView(
+            addText(
+                LinearLayout(this),
+                "${savedAlerts.size} SAVED",
+                10f,
+                gold,
+                true
+            )
+        )
+
+        page.addView(sectionHeader)
+        addSpace(page, 12)
 
         if (savedAlerts.isEmpty()) {
-            addText(
-                page,
-                "No alerts yet. Add a movie above to get started.",
-                13f, muted, false
+            val emptyCard = card()
+
+            emptyCard.addView(
+                addText(
+                    LinearLayout(this),
+                    "🎬",
+                    32f,
+                    gold,
+                    true
+                )
             )
+
+            emptyCard.addView(
+                addText(
+                    LinearLayout(this),
+                    "YOUR NEXT MOVIE ALERT STARTS HERE",
+                    14f,
+                    white,
+                    true
+                )
+            )
+
+            emptyCard.addView(
+                addText(
+                    LinearLayout(this),
+                    "Choose a movie and theatre above. We'll save your alert here.",
+                    12f,
+                    muted,
+                    false
+                )
+            )
+
+            page.addView(emptyCard)
         } else {
             savedAlerts.toList().forEach { alert ->
                 val parts = alert.split("|", limit = 3)
+
                 val movie = parts.getOrElse(0) { "Movie" }
                 val theatres = parts.getOrElse(1) {
                     "Theatres not specified"
@@ -877,31 +938,127 @@ private fun showTheatreSuggestions(
 
                 val box = card()
 
-                box.addView(addText(
-                    LinearLayout(this),
-                    "🎬  $movie", 15f, white, true
-                ))
+                box.setBackground(
+                    rounded(panel, 18f)
+                )
 
-                box.addView(addText(
-                    LinearLayout(this),
-                    "📍  $city", 12f, muted, false
-                ))
+                val topLine = View(this).apply {
+                    setBackgroundColor(tfiRed)
+                }
 
-                box.addView(addText(
-                    LinearLayout(this),
-                    "🏢  $theatres", 12f, muted, false
-                ))
+                box.addView(
+                    topLine,
+                    LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        dp(4)
+                    )
+                )
 
-                box.addView(addText(
-                    LinearLayout(this),
-                    "🔔  $sources", 12f, accent, true
-                ))
+                addSpace(box, 8)
 
-                box.addView(TextView(this).apply {
-                    text = "REMOVE ALERT"
+                box.addView(
+                    addText(
+                        LinearLayout(this),
+                        "NOW TRACKING",
+                        10f,
+                        gold,
+                        true
+                    )
+                )
+
+                addSpace(box, 5)
+
+                box.addView(
+                    addText(
+                        LinearLayout(this),
+                        "🎬  $movie",
+                        18f,
+                        white,
+                        true
+                    )
+                )
+
+                addSpace(box, 8)
+
+                box.addView(
+                    addText(
+                        LinearLayout(this),
+                        "📍  CITY",
+                        10f,
+                        gold,
+                        true
+                    )
+                )
+
+                box.addView(
+                    addText(
+                        LinearLayout(this),
+                        city,
+                        13f,
+                        white,
+                        false
+                    )
+                )
+
+                addSpace(box, 7)
+
+                box.addView(
+                    addText(
+                        LinearLayout(this),
+                        "🏢  THEATRES",
+                        10f,
+                        gold,
+                        true
+                    )
+                )
+
+                box.addView(
+                    addText(
+                        LinearLayout(this),
+                        theatres,
+                        13f,
+                        white,
+                        false
+                    )
+                )
+
+                addSpace(box, 7)
+
+                box.addView(
+                    addText(
+                        LinearLayout(this),
+                        "🔔  BOOKING SOURCES",
+                        10f,
+                        gold,
+                        true
+                    )
+                )
+
+                box.addView(
+                    addText(
+                        LinearLayout(this),
+                        sources,
+                        13f,
+                        white,
+                        true
+                    )
+                )
+
+                addSpace(box, 10)
+
+                val removeButton = TextView(this).apply {
+                    text = "✕   REMOVE THIS ALERT"
                     textSize = 11f
-                    setTextColor(accent)
-                    setPadding(0, dp(8), 0, dp(2))
+                    setTextColor(Color.WHITE)
+                    typeface = android.graphics.Typeface.DEFAULT_BOLD
+                    gravity = android.view.Gravity.CENTER
+                    setPadding(
+                        dp(12),
+                        dp(12),
+                        dp(12),
+                        dp(12)
+                    )
+                    background = rounded(tfiRed, 10f)
 
                     setOnClickListener {
                         savedAlerts.remove(alert)
@@ -915,31 +1072,41 @@ private fun showTheatreSuggestions(
                                 )
                         }
                     }
-                })
+                }
+
+                box.addView(
+                    removeButton,
+                    LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    )
+                )
 
                 page.addView(box)
-                addSpace(page, 7)
+                addSpace(page, 10)
             }
         }
 
-        addSpace(page, 8)
+        addSpace(page, 12)
 
-        page.addView(
-            makeButton(
-                "STOP BACKGROUND MONITORING",
-                Color.rgb(90, 48, 57)
-            ) {
-                WorkManager.getInstance(this)
-                    .cancelUniqueWork(BmsMonitorWorker.UNIQUE_WORK)
+        val stopButton = makeButton(
+            "STOP BACKGROUND MONITORING",
+            Color.rgb(90, 48, 57)
+        ) {
+            WorkManager.getInstance(this)
+                .cancelUniqueWork(BmsMonitorWorker.UNIQUE_WORK)
 
-                Toast.makeText(
-                    this,
-                    "Background monitoring stopped",
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
-        )
+            Toast.makeText(
+                this,
+                "Background monitoring stopped",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+
+        page.addView(stopButton)
+        addSpace(page, 12)
     }
+
         private fun showEvents() {
         showHeader()
         addText(page, "Live Events", 24f, white, true)
