@@ -201,19 +201,40 @@ private var isSelectingTheatre = false
     }
 
     private fun showHeader() {
-        addText(page, "🎬  MOVIE TICKET ALERT", 21f, accent, true)
-        addSpace(page, 4)
-
-        page.addView(TextView(this).apply {
-            text = "📍  $city  ▾"
-            textSize = 14f
-            setTextColor(white)
-            setPadding(0, dp(5), 0, dp(5))
-            setOnClickListener { chooseCity() }
-        })
-
-        addSpace(page, 13)
+    private fun showHeader() {
+    val header = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(4), dp(8), dp(4), dp(12))
     }
+
+    header.addView(TextView(this).apply {
+        text = "🎬  T F I   C I N E M A"
+        textSize = 23f
+        typeface = android.graphics.Typeface.DEFAULT_BOLD
+        setTextColor(gold)
+    })
+
+    header.addView(TextView(this).apply {
+        text = "TELUGU FILM INDUSTRY"
+        textSize = 10f
+        letterSpacing = 0.25f
+        setTextColor(muted)
+    })
+
+    addSpace(header, 10)
+
+    header.addView(TextView(this).apply {
+        text = "📍  $city  ▾"
+        textSize = 14f
+        typeface = android.graphics.Typeface.DEFAULT_BOLD
+        setTextColor(white)
+        setPadding(dp(12), dp(10), dp(12), dp(10))
+        background = rounded(panel, 12)
+        setOnClickListener { chooseCity() }
+    })
+
+    page.addView(header)
+}
 
     private fun showHome() {
         showHeader()
