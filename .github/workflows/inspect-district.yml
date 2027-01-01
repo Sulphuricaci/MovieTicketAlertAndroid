@@ -1,0 +1,41 @@
+name: Inspect District Public Page
+
+on:
+  workflow_dispatch:
+    inputs:
+      movie:
+        description: "Movie name to inspect (must be listed on District)"
+        required: true
+        default: "Pushpa 2"
+        type: string
+      city:
+        description: "Indian city"
+        required: true
+        default: "Hyderabad"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Playwright
+        run: |
+          python -m pip install --upgrade pip
+          pip install playwright
+      - name: Install Chromium
+        run: playwright install --with-deps chromium
+      - name: Inspect District public page
+        env:
+          MOVIE: ${{ inputs.movie }}
+          CITY: ${{ inputs.city }}
+        run: python monitor/inspect_district.py
