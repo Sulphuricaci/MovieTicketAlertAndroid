@@ -192,7 +192,8 @@ private var isSelectingTheatre = false
                         .firstOrNull { it.optString("name").endsWith(".apk", true) }
                         ?.optString("browser_download_url")
                 }.orEmpty()
-                if (latestCode > BuildConfig.VERSION_CODE && apkUrl.startsWith("https://github.com/")) {
+                val currentVersionCode = if (Build.VERSION.SDK_INT >= 28) packageManager.getPackageInfo(packageName, 0).longVersionCode else @Suppress("DEPRECATION") packageManager.getPackageInfo(packageName, 0).versionCode.toLong()
+                if (latestCode > currentVersionCode && apkUrl.startsWith("https://github.com/")) {
                     runOnUiThread {
                         AlertDialog.Builder(this)
                             .setTitle("Update available")
