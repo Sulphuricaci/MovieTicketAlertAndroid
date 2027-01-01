@@ -105,6 +105,50 @@ export default async function handler(req, res) {
         }
       }
 
+      let pushSent = 0;
+      if (becameAvailable > 0) {
+        try {
+          const alertRows = await sql`
+            SELECT device_id, movie_name, city, theatre
+            FROM movie_alerts WHERE id = ${alertId} LIMIT 1
+          `;
+          const tokens = alertRows.length ? await sql`
+            SELECT fcm_token FROM device_push_tokens
+            WHERE device_id = ${alertRows[0].device_id}
+          ` : [];
+          if (tokens.length && process.env.FIREBASE_SERVICE_ACCOUNT) {
+            const { getApps, initializeApp, cert } = await import("firebase-admin/app");
+            const { getMessaging } = await import("firebase-admin/messaging");
+            let app = getApps()[0];
+            if (!app) {
+              const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
+              app = initializeApp({ credential: cert(serviceAccount) });
+            }
+            const result = await getMessaging(app).sendEachForMulticast({
+              tokens: tokens.map(item => item.fcm_token),
+              notification: {
+                title: "Movie tickets available!",
+                body: `${alertRows[0].movie_name} — ${alertRows[0].theatre}, ${alertRows[0].city}: ${becameAvailable} seat(s) became available.`
+              },
+              data: {
+                alert_id: String(alertId),
+                show_key: showKey,
+                event: "seat_became_available"
+              }
+            });
+            pushSent = result.successCount;
+            const invalid = result.responses
+              .map((response, index) => response.success ? null : ({ token: tokens[index].fcm_token, code: response.error?.code }))
+              .filter(item => item && ["messaging/registration-token-not-registered", "messaging/invalid-registration-token"].includes(item.code));
+            for (const item of invalid) {
+              await sql`DELETE FROM device_push_tokens WHERE device_id = ${alertRows[0].device_id} AND fcm_token = ${item.token}`;
+            }
+          }
+        } catch (pushError) {
+          console.error("seat_inventory_push_error", pushError);
+        }
+      }
+
       return res.status(200).json({
         ok: true,
         alert_id: alertId,
@@ -113,6 +157,7 @@ export default async function handler(req, res) {
         inserted,
         changed,
         becameAvailable,
+        pushSent,
         transitions
       });
     }
