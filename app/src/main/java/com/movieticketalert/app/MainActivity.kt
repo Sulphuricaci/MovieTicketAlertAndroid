@@ -17,46 +17,70 @@ import android.view.Gravity
 import android.view.View
 import android.widget.*
 import androidx.work.*
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 class MainActivity : Activity() {
+
     private val bg = Color.rgb(12, 15, 24)
     private val panel = Color.rgb(25, 30, 43)
     private val accent = Color.rgb(245, 65, 91)
     private val white = Color.WHITE
     private val muted = Color.rgb(164, 173, 190)
 
-    private val theatreNames = listOf(
-        "Prasads",
-        "Allu Cinemas Dolby",
-        "Sudarshan 35MM",
-        "All Hyderabad Theatres"
+    private val telanganaCities = listOf(
+        "Hyderabad", "Warangal", "Hanamkonda", "Karimnagar",
+        "Khammam", "Nizamabad", "Nalgonda", "Mahabubnagar",
+        "Siddipet", "Ramagundam", "Mancherial", "Adilabad",
+        "Suryapet", "Jagtial", "Kothagudem", "Sangareddy",
+        "Medak", "Vikarabad", "Kamareddy", "Bhongir",
+        "Jangaon", "Mahabubabad", "Wanaparthy", "Nagarkurnool",
+        "Gadwal", "Narayanpet", "Peddapalli", "Asifabad",
+        "Nirmal", "Mulugu", "Jayashankar Bhupalpally"
     )
 
     private val sourceNames = listOf("BookMyShow", "District")
-    private val prefs by lazy { getSharedPreferences("movie_alerts", MODE_PRIVATE) }
+
+    private val prefs by lazy {
+        getSharedPreferences("movie_alerts", MODE_PRIVATE)
+    }
+
     private val savedAlerts = linkedSetOf<String>()
     private val selectedTheatres = linkedSetOf<String>()
     private val selectedSources = linkedSetOf<String>()
 
     private lateinit var page: LinearLayout
     private lateinit var movieInput: EditText
+    private lateinit var theatreInput: EditText
+
     private var city = "Hyderabad"
     private var currentTab = "Home"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
         city = prefs.getString("city", "Hyderabad") ?: "Hyderabad"
-        savedAlerts.addAll(prefs.getStringSet("alerts", emptySet()) ?: emptySet())
+        savedAlerts.addAll(
+            prefs.getStringSet("alerts", emptySet()) ?: emptySet()
+        )
+
         createNotificationChannel()
 
         if (Build.VERSION.SDK_INT >= 33 &&
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
         ) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 100)
+            requestPermissions(
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS), 100
+            )
         }
 
         buildApp()
+
         if (savedAlerts.isNotEmpty()) startMonitoring()
     }
 
@@ -79,7 +103,10 @@ class MainActivity : Activity() {
             setBackgroundColor(bg)
         }
 
-        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+        }
+
         page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(18), dp(18), dp(20))
@@ -88,6 +115,7 @@ class MainActivity : Activity() {
         scroll.addView(page)
         outer.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         outer.addView(buildBottomNav(), LinearLayout.LayoutParams(-1, dp(66)))
+
         setContentView(outer)
         renderTab("Home")
     }
@@ -131,6 +159,7 @@ class MainActivity : Activity() {
             item.setOnClickListener { renderTab(tab) }
             nav.addView(item, LinearLayout.LayoutParams(0, -1, 1f))
         }
+
         return nav
     }
 
@@ -146,9 +175,13 @@ class MainActivity : Activity() {
         }
 
         val root = page.parent?.parent as? LinearLayout
+
         if (root != null && root.childCount > 1) {
             root.removeViewAt(1)
-            root.addView(buildBottomNav(), LinearLayout.LayoutParams(-1, dp(66)))
+            root.addView(
+                buildBottomNav(),
+                LinearLayout.LayoutParams(-1, dp(66))
+            )
         }
     }
 
@@ -171,17 +204,43 @@ class MainActivity : Activity() {
         showHeader()
 
         val hero = card()
-        hero.addView(addText(LinearLayout(this), "It All Starts Here!", 23f, white, true))
-        hero.addView(addText(LinearLayout(this), "Movies, shows and ticket alerts in one place.", 13f, muted, false))
+        hero.addView(
+            addText(
+                LinearLayout(this),
+                "It All Starts Here!",
+                23f, white, true
+            )
+        )
+        hero.addView(
+            addText(
+                LinearLayout(this),
+                "Movies, shows and ticket alerts in one place.",
+                13f, muted, false
+            )
+        )
         hero.addView(spaceView(10))
-        hero.addView(makeButton("CHOOSE CITY", accent) { chooseCity() })
+        hero.addView(makeButton("CHOOSE CITY", accent) {
+            chooseCity()
+        })
         page.addView(hero)
 
         addSpace(page, 14)
 
         val banner = card()
-        banner.addView(addText(LinearLayout(this), "Discover movies around you", 16f, white, true))
-        banner.addView(addText(LinearLayout(this), "Create alerts for your favourite movies and theatres.", 12f, muted, false))
+        banner.addView(
+            addText(
+                LinearLayout(this),
+                "Discover movies around you",
+                16f, white, true
+            )
+        )
+        banner.addView(
+            addText(
+                LinearLayout(this),
+                "Search movies and theatres to create alerts.",
+                12f, muted, false
+            )
+        )
         page.addView(banner)
 
         addSpace(page, 18)
@@ -201,7 +260,11 @@ class MainActivity : Activity() {
         showHeader()
         addText(page, "Find your movie", 23f, white, true)
         addSpace(page, 6)
-        addText(page, "Choose booking source, movie and theatres to monitor.", 13f, muted, false)
+        addText(
+            page,
+            "Search by movie name and add your preferred theatres.",
+            13f, muted, false
+        )
         addSpace(page, 18)
         showAlertForm()
         addSpace(page, 20)
@@ -213,7 +276,7 @@ class MainActivity : Activity() {
         addSpace(page, 8)
 
         movieInput = EditText(this).apply {
-            hint = "Enter movie name"
+            hint = "Search / enter any movie name"
             setHintTextColor(muted)
             setTextColor(white)
             textSize = 15f
@@ -222,60 +285,150 @@ class MainActivity : Activity() {
             background = rounded(panel, 12)
         }
 
-        page.addView(movieInput, LinearLayout.LayoutParams(-1, dp(50)))
-        addSpace(page, 14)
+        page.addView(
+            movieInput,
+            LinearLayout.LayoutParams(-1, dp(50))
+        )
 
+        addSpace(page, 14)
         addText(page, "SELECT BOOKING SOURCE", 12f, muted, true)
         addSpace(page, 6)
 
         sourceNames.forEach { source ->
             val row = optionRow()
+
             val check = CheckBox(this).apply {
                 text = source
                 textSize = 14f
                 setTextColor(white)
-                buttonTintList = android.content.res.ColorStateList.valueOf(accent)
+                buttonTintList =
+                    android.content.res.ColorStateList.valueOf(accent)
                 isChecked = selectedSources.contains(source)
+
                 setOnCheckedChangeListener { _, checked ->
                     if (checked) selectedSources.add(source)
                     else selectedSources.remove(source)
                 }
             }
+
             row.addView(check, LinearLayout.LayoutParams(-1, dp(44)))
-            page.addView(row, LinearLayout.LayoutParams(-1, -2).apply {
-                bottomMargin = dp(6)
-            })
+            page.addView(
+                row,
+                LinearLayout.LayoutParams(-1, -2).apply {
+                    bottomMargin = dp(6)
+                }
+            )
         }
 
         addSpace(page, 10)
-        addText(page, "SELECT THEATRES", 12f, muted, true)
+        addText(page, "SEARCH / ADD THEATRE", 12f, muted, true)
         addSpace(page, 6)
 
-        theatreNames.forEach { name ->
-            val row = optionRow()
-            val check = CheckBox(this).apply {
-                text = name
-                textSize = 14f
-                setTextColor(white)
-                buttonTintList = android.content.res.ColorStateList.valueOf(accent)
-                isChecked = selectedTheatres.contains(name)
-                setOnCheckedChangeListener { _, checked ->
-                    if (checked) selectedTheatres.add(name)
-                    else selectedTheatres.remove(name)
-                }
-            }
-            row.addView(check, LinearLayout.LayoutParams(-1, dp(44)))
-            page.addView(row, LinearLayout.LayoutParams(-1, -2).apply {
-                bottomMargin = dp(6)
-            })
+        theatreInput = EditText(this).apply {
+            hint = "Type theatre name"
+            setHintTextColor(muted)
+            setTextColor(white)
+            textSize = 14f
+            setSingleLine(true)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = rounded(panel, 12)
         }
 
-        addSpace(page, 10)
-        page.addView(makeButton("SAVE ALERT & START MONITORING", accent) { saveAlert() })
-        addSpace(page, 8)
-        page.addView(makeButton("TEST PHONE NOTIFICATION", Color.rgb(55, 63, 80)) {
-            testNotification()
+        page.addView(
+            theatreInput,
+            LinearLayout.LayoutParams(-1, dp(48))
+        )
+
+        addSpace(page, 7)
+
+        page.addView(makeButton("ADD THEATRE", Color.rgb(55, 63, 80)) {
+            addTheatre()
         })
+
+        addSpace(page, 10)
+        addText(page, "SELECTED THEATRES", 12f, muted, true)
+        addSpace(page, 6)
+
+        showSelectedTheatres()
+
+        addSpace(page, 12)
+
+        page.addView(
+            makeButton("SAVE ALERT & START MONITORING", accent) {
+                saveAlert()
+            }
+        )
+
+        addSpace(page, 8)
+
+        page.addView(
+            makeButton("TEST PHONE NOTIFICATION", Color.rgb(55, 63, 80)) {
+                testNotification()
+            }
+        )
+    }
+
+    private fun addTheatre() {
+        val name = theatreInput.text.toString().trim()
+
+        if (name.isBlank()) {
+            theatreInput.error = "Enter theatre name"
+            return
+        }
+
+        selectedTheatres.add(name)
+        theatreInput.text.clear()
+
+        renderTab(currentTab)
+        Toast.makeText(
+            this,
+            "Theatre added",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    private fun showSelectedTheatres() {
+        if (selectedTheatres.isEmpty()) {
+            addText(
+                page,
+                "No theatres selected yet.",
+                12f, muted, false
+            )
+            return
+        }
+
+        selectedTheatres.toList().forEach { name ->
+            val row = optionRow()
+
+            row.addView(
+                TextView(this).apply {
+                    text = "🎬  $name"
+                    textSize = 13f
+                    setTextColor(white)
+                },
+                LinearLayout.LayoutParams(0, dp(42), 1f)
+            )
+
+            row.addView(
+                TextView(this).apply {
+                    text = "REMOVE"
+                    textSize = 11f
+                    setTextColor(accent)
+                    setPadding(dp(8), dp(8), dp(8), dp(8))
+                    setOnClickListener {
+                        selectedTheatres.remove(name)
+                        renderTab(currentTab)
+                    }
+                }
+            )
+
+            page.addView(
+                row,
+                LinearLayout.LayoutParams(-1, -2).apply {
+                    bottomMargin = dp(5)
+                }
+            )
+        }
     }
 
     private fun optionRow(): LinearLayout {
@@ -292,7 +445,11 @@ class MainActivity : Activity() {
         addSpace(page, 8)
 
         if (savedAlerts.isEmpty()) {
-            addText(page, "No alerts yet. Add a movie above to get started.", 13f, muted, false)
+            addText(
+                page,
+                "No alerts yet. Add a movie above to get started.",
+                13f, muted, false
+            )
         } else {
             savedAlerts.toList().forEach { alert ->
                 val parts = alert.split("|", limit = 3)
@@ -301,22 +458,55 @@ class MainActivity : Activity() {
                 val sources = parts.getOrElse(2) { "BookMyShow, District" }
 
                 val box = card()
-                box.addView(addText(LinearLayout(this), "🎬  $movie", 15f, white, true))
-                box.addView(addText(LinearLayout(this), "📍  $theatres", 12f, muted, false))
-                box.addView(addText(LinearLayout(this), "🔔  $sources", 12f, accent, true))
+
+                box.addView(
+                    addText(
+                        LinearLayout(this),
+                        "🎬  $movie",
+                        15f, white, true
+                    )
+                )
+
+                box.addView(
+                    addText(
+                        LinearLayout(this),
+                        "📍  $city",
+                        12f, muted, false
+                    )
+                )
+
+                box.addView(
+                    addText(
+                        LinearLayout(this),
+                        "🏢  $theatres",
+                        12f, muted, false
+                    )
+                )
+
+                box.addView(
+                    addText(
+                        LinearLayout(this),
+                        "🔔  $sources",
+                        12f, accent, true
+                    )
+                )
 
                 box.addView(TextView(this).apply {
                     text = "REMOVE ALERT"
                     textSize = 11f
                     setTextColor(accent)
                     setPadding(0, dp(8), 0, dp(2))
+
                     setOnClickListener {
                         savedAlerts.remove(alert)
                         persistAlerts()
                         renderTab(currentTab)
+
                         if (savedAlerts.isEmpty()) {
                             WorkManager.getInstance(this@MainActivity)
-                                .cancelUniqueWork(BmsMonitorWorker.UNIQUE_WORK)
+                                .cancelUniqueWork(
+                                    BmsMonitorWorker.UNIQUE_WORK
+                                )
                         }
                     }
                 })
@@ -327,10 +517,22 @@ class MainActivity : Activity() {
         }
 
         addSpace(page, 8)
-        page.addView(makeButton("STOP BACKGROUND MONITORING", Color.rgb(90, 48, 57)) {
-            WorkManager.getInstance(this).cancelUniqueWork(BmsMonitorWorker.UNIQUE_WORK)
-            Toast.makeText(this, "Background monitoring stopped", Toast.LENGTH_SHORT).show()
-        })
+
+        page.addView(
+            makeButton(
+                "STOP BACKGROUND MONITORING",
+                Color.rgb(90, 48, 57)
+            ) {
+                WorkManager.getInstance(this)
+                    .cancelUniqueWork(BmsMonitorWorker.UNIQUE_WORK)
+
+                Toast.makeText(
+                    this,
+                    "Background monitoring stopped",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        )
     }
 
     private fun showEvents() {
@@ -339,8 +541,20 @@ class MainActivity : Activity() {
         addSpace(page, 8)
 
         val box = card()
-        box.addView(addText(LinearLayout(this), "Concerts • Sports • Live shows", 16f, white, true))
-        box.addView(addText(LinearLayout(this), "Live event discovery will be added later.", 13f, muted, false))
+        box.addView(
+            addText(
+                LinearLayout(this),
+                "Concerts • Sports • Live shows",
+                16f, white, true
+            )
+        )
+        box.addView(
+            addText(
+                LinearLayout(this),
+                "Live event discovery will be added later.",
+                13f, muted, false
+            )
+        )
         page.addView(box)
     }
 
@@ -350,16 +564,42 @@ class MainActivity : Activity() {
         addSpace(page, 14)
 
         val box = card()
-        box.addView(addText(LinearLayout(this), "Monitoring city", 13f, muted, false))
-        box.addView(addText(LinearLayout(this), city, 18f, white, true))
-        box.addView(makeButton("CHANGE CITY", accent) { chooseCity() })
+        box.addView(
+            addText(
+                LinearLayout(this),
+                "Monitoring city",
+                13f, muted, false
+            )
+        )
+        box.addView(
+            addText(
+                LinearLayout(this),
+                city,
+                18f, white, true
+            )
+        )
+        box.addView(makeButton("CHANGE CITY", accent) {
+            chooseCity()
+        })
         page.addView(box)
 
         addSpace(page, 12)
 
         val info = card()
-        info.addView(addText(LinearLayout(this), "About alerts", 16f, white, true))
-        info.addView(addText(LinearLayout(this), "Background checks run approximately every 15 minutes. Android may delay background work.", 12f, muted, false))
+        info.addView(
+            addText(
+                LinearLayout(this),
+                "About alerts",
+                16f, white, true
+            )
+        )
+        info.addView(
+            addText(
+                LinearLayout(this),
+                "Background checks run approximately every 15 minutes. Android may delay background work.",
+                12f, muted, false
+            )
+        )
         page.addView(info)
     }
 
@@ -374,150 +614,83 @@ class MainActivity : Activity() {
         }
 
         if (sources.isEmpty()) {
-            Toast.makeText(this, "Select BookMyShow or District", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                this,
+                "Select BookMyShow or District",
+                Toast.LENGTH_SHORT
+            ).show()
             return
         }
 
         if (places.isEmpty()) {
-            Toast.makeText(this, "Select at least one theatre", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                this,
+                "Add at least one theatre",
+                Toast.LENGTH_SHORT
+            ).show()
             return
         }
 
         savedAlerts.add(
-            "${name.replace('|', ' ')}|${places.joinToString(", ")}|${sources.joinToString(", ")}"
+            "${name.replace('|', ' ')}|" +
+            "${places.joinToString(", ")}|" +
+            "${sources.joinToString(", ")}"
         )
 
         persistAlerts()
+        syncAlertToBackend(name, places, sources)
         startMonitoring()
 
-        Toast.makeText(this, "Alert saved. Monitoring scheduled.", Toast.LENGTH_LONG).show()
+        Toast.makeText(
+            this,
+            "Alert saved on phone. Backend sync started.",
+            Toast.LENGTH_LONG
+        ).show()
+
         renderTab("Home")
     }
 
     private fun persistAlerts() {
-        prefs.edit().putStringSet("alerts", savedAlerts.toSet()).apply()
+        prefs.edit()
+            .putStringSet("alerts", savedAlerts.toSet())
+            .apply()
     }
 
-    private fun startMonitoring() {
-        val constraints = Constraints.Builder()
-            .setRequiredNetworkType(NetworkType.CONNECTED)
-            .build()
-
-        val periodic = PeriodicWorkRequestBuilder<BmsMonitorWorker>(15, TimeUnit.MINUTES)
-            .setConstraints(constraints)
-            .build()
-
-        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
-            BmsMonitorWorker.UNIQUE_WORK,
-            ExistingPeriodicWorkPolicy.UPDATE,
-            periodic
-        )
-
-        val once = OneTimeWorkRequestBuilder<BmsMonitorWorker>()
-            .setConstraints(constraints)
-            .build()
-
-        WorkManager.getInstance(this).enqueue(once)
-    }
-
-    private fun testNotification() {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 100)
-            Toast.makeText(this, "Allow notification permission, then tap test again.", Toast.LENGTH_LONG).show()
-            return
-        }
-
-        val builder = if (Build.VERSION.SDK_INT >= 26) {
-            Notification.Builder(this, "movie_alerts")
-        } else {
-            Notification.Builder(this)
-        }
-
-        val notification = builder
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("🎬 Movie Ticket Alert")
-            .setContentText("Test notification is working.")
-            .setAutoCancel(true)
-            .build()
-
-        getSystemService(NotificationManager::class.java).notify(1001, notification)
-    }
-
-    private fun chooseCity() {
-        val cities = arrayOf("Hyderabad", "Warangal", "Vijayawada", "Visakhapatnam")
-
-        AlertDialog.Builder(this)
-            .setTitle("Choose city")
-            .setItems(cities) { _, which ->
-                city = cities[which]
-                prefs.edit().putString("city", city).apply()
-
-                if (city != "Hyderabad") {
-                    Toast.makeText(
-                        this,
-                        "Background monitoring is currently Hyderabad-only.",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-
-                renderTab(currentTab)
+    private fun syncAlertToBackend(
+        movie: String,
+        theatres: List<String>,
+        sources: List<String>
+    ) {
+        val deviceId = prefs.getString("device_id", null)
+            ?: UUID.randomUUID().toString().also {
+                prefs.edit().putString("device_id", it).apply()
             }
-            .show()
-    }
 
-    private fun card(): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(14), dp(13), dp(14), dp(13))
-        background = rounded(panel, 15)
-    }
+        Thread {
+            var successful = true
 
-    private fun addText(
-        parent: LinearLayout,
-        value: String,
-        size: Float,
-        color: Int,
-        bold: Boolean
-    ): TextView {
-        val view = TextView(this).apply {
-            text = value
-            textSize = size
-            setTextColor(color)
-            if (bold) typeface = Typeface.DEFAULT_BOLD
-            setLineSpacing(dp(2).toFloat(), 1f)
-        }
+            for (theatre in theatres) {
+                var connection: HttpURLConnection? = null
 
-        if (parent === page) parent.addView(view)
-        return view
-    }
+                try {
+                    val url = URL(
+                        "https://movieticketalertandroid.vercel.app/api/alerts"
+                    )
 
-    private fun makeButton(
-        label: String,
-        color: Int,
-        action: () -> Unit
-    ): Button = Button(this).apply {
-        text = label
-        textSize = 12f
-        isAllCaps = false
-        setTextColor(white)
-        background = rounded(color, 12)
-        setOnClickListener { action() }
-    }
+                    connection = url.openConnection() as HttpURLConnection
+                    connection.requestMethod = "POST"
+                    connection.connectTimeout = 15000
+                    connection.readTimeout = 15000
+                    connection.doOutput = true
+                    connection.setRequestProperty(
+                        "Content-Type",
+                        "application/json"
+                    )
 
-    private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
-        setColor(color)
-        cornerRadius = dp(radius).toFloat()
-    }
-
-    private fun addSpace(parent: LinearLayout, height: Int) {
-        parent.addView(spaceView(height))
-    }
-
-    private fun spaceView(height: Int): View = View(this).apply {
-        layoutParams = LinearLayout.LayoutParams(1, dp(height))
-    }
-
-    private fun dp(value: Int): Int =
-        (value * resources.displayMetrics.density).toInt()
-}
+                    val body = JSONObject().apply {
+                        put("device_id", deviceId)
+                        put("movie_name", movie)
+                        put("city", city)
+                        put("theatre", theatre)
+                        put("sources", JSONArray(sources))
+                   
