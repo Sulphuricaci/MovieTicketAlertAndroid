@@ -174,7 +174,77 @@ class BmsMonitorWorker(
         }
     }
 
+private fun sendDistrictAvailabilityNotification(
+    movieName: String,
+    show: DistrictShow
+) {
+    val manager = applicationContext.getSystemService(
+        Context.NOTIFICATION_SERVICE
+    ) as NotificationManager
 
+    if (Build.VERSION.SDK_INT >= 26) {
+        manager.createNotificationChannel(
+            NotificationChannel(
+                "movie_alerts",
+                "Movie Ticket Alerts",
+                NotificationManager.IMPORTANCE_HIGH
+            )
+        )
+    }
+
+    val availableSeats = show.seats
+        ?: show.areas.sumOf { it.available }
+
+    val bookingIntent = Intent(
+        Intent.ACTION_VIEW,
+        Uri.parse(show.bookingUrl)
+    ).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+
+    val pendingIntent = PendingIntent.getActivity(
+        applicationContext,
+        (movieName + show.theatre + show.date + show.time).hashCode(),
+        bookingIntent,
+        PendingIntent.FLAG_UPDATE_CURRENT or
+            if (Build.VERSION.SDK_INT >= 23) {
+                PendingIntent.FLAG_IMMUTABLE
+            } else {
+                0
+            }
+    )
+
+    val message = """
+Movie: $movieName
+Theatre: ${show.theatre}
+Date: ${show.date}
+Time: ${show.time}
+Available seats: $availableSeats
+Language: ${show.language}
+Format: ${show.format}
+Source: District
+    """.trimIndent()
+
+    val builder = if (Build.VERSION.SDK_INT >= 26) {
+        Notification.Builder(applicationContext, "movie_alerts")
+    } else {
+        Notification.Builder(applicationContext)
+    }
+
+    val notification = builder
+        .setSmallIcon(android.R.drawable.ic_dialog_info)
+        .setContentTitle("🎬 Tickets Available • District")
+        .setContentText("$movieName — ${show.theatre}")
+        .setStyle(Notification.BigTextStyle().bigText(message))
+        .setContentIntent(pendingIntent)
+        .setAutoCancel(true)
+        .build()
+
+    manager.notify(
+        (movieName + show.theatre + show.date + show.time).hashCode(),
+        notification
+    )
+}
     private fun sendDetailedNotification(
         source: String,
         movieName: String,
