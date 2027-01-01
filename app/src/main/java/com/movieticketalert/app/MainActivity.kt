@@ -136,7 +136,6 @@ private var isSelectingTheatre = false
     }
 
     private fun buildBottomNav(): View {
-    private fun buildBottomNav(): View {
     val nav = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER
