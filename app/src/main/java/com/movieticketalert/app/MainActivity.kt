@@ -29,11 +29,13 @@ import java.util.concurrent.TimeUnit
 
 class MainActivity : Activity() {
 
-    private val bg = Color.rgb(12, 15, 24)
-    private val panel = Color.rgb(25, 30, 43)
-    private val accent = Color.rgb(245, 65, 91)
-    private val white = Color.WHITE
-    private val muted = Color.rgb(164, 173, 190)
+    private val bg = Color.rgb(8, 9, 16)
+private val panel = Color.rgb(24, 25, 35)
+private val accent = Color.rgb(232, 184, 74)
+private val white = Color.rgb(255, 250, 240)
+private val muted = Color.rgb(164, 160, 155)
+private val tfiRed = Color.rgb(190, 28, 48)
+private val gold = Color.rgb(232, 184, 74)
 
     private val telanganaCities = listOf(
         "Hyderabad", "Warangal", "Hanamkonda", "Karimnagar",
