@@ -89,9 +89,10 @@ private var isSelectingTheatre = false
             prefs.getStringSet("alerts", emptySet()) ?: emptySet()
         )
         CloudAccountSync.restoreAlerts(this) { cloudAlerts ->
-            if (cloudAlerts.isNotEmpty()) {
-                savedAlerts.addAll(cloudAlerts)
-                persistAlerts()
+            savedAlerts.addAll(cloudAlerts)
+            persistAlerts()
+            if (savedAlerts.isNotEmpty()) {
+                CloudAccountSync.syncAlerts(this, savedAlerts.toSet())
                 renderTab("Home")
                 startMonitoring()
             }
