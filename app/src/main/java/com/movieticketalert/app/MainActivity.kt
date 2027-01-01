@@ -96,6 +96,7 @@ private var isSelectingTheatre = false
         }
 
         buildApp()
+        checkForAppUpdate(silent = true)
 
         if (savedAlerts.isNotEmpty()) startMonitoring()
     }
@@ -169,6 +170,109 @@ private var isSelectingTheatre = false
                 android.util.Log.e("MovieTicketPush", "FCM token unavailable", error)
                 if (currentTab == "Profile") renderTab("Profile")
             }
+    }
+
+    private fun checkForAppUpdate(silent: Boolean = false) {
+        Thread {
+            var connection: HttpURLConnection? = null
+            try {
+                connection = (URL("https://api.github.com/repos/Sulphuricaci/MovieTicketAlertAndroid/releases/latest")
+                    .openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 15000
+                    readTimeout = 15000
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                    setRequestProperty("User-Agent", "MovieTicketAlertAndroid")
+                }
+                if (connection.responseCode !in 200..299) throw IllegalStateException("Update check HTTP ${connection.responseCode}")
+                val release = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                val tag = release.optString("tag_name")
+                val latestCode = tag.substringAfterLast(".").toIntOrNull() ?: 0
+                val apkUrl = release.optJSONArray("assets")?.let { assets ->
+                    (0 until assets.length()).map { assets.getJSONObject(it) }
+                        .firstOrNull { it.optString("name").endsWith(".apk", true) }
+                        ?.optString("browser_download_url")
+                }.orEmpty()
+                if (latestCode > BuildConfig.VERSION_CODE && apkUrl.startsWith("https://github.com/")) {
+                    runOnUiThread {
+                        AlertDialog.Builder(this)
+                            .setTitle("Update available")
+                            .setMessage("A newer Movie Ticket Alert version is available. Download and install it now?")
+                            .setPositiveButton("UPDATE") { _, _ -> downloadAndInstallUpdate(apkUrl) }
+                            .setNegativeButton("LATER", null)
+                            .show()
+                    }
+                } else if (!silent) {
+                    runOnUiThread {
+                        Toast.makeText(this, "You are using the latest version.", Toast.LENGTH_LONG).show()
+                    }
+                }
+            } catch (error: Exception) {
+                android.util.Log.w("MovieTicketUpdate", "Update check failed", error)
+                if (!silent) runOnUiThread {
+                    Toast.makeText(this, "Could not check updates. Please try again.", Toast.LENGTH_LONG).show()
+                }
+            } finally {
+                connection?.disconnect()
+            }
+        }.start()
+    }
+
+    private fun downloadAndInstallUpdate(apkUrl: String) {
+        Toast.makeText(this, "Downloading update…", Toast.LENGTH_LONG).show()
+        Thread {
+            try {
+                val updatesDir = java.io.File(cacheDir, "updates").apply { mkdirs() }
+                val apkFile = java.io.File(updatesDir, "movie-ticket-alert-update.apk")
+                val connection = (URL(apkUrl).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 20000
+                    readTimeout = 60000
+                    instanceFollowRedirects = true
+                }
+                try {
+                    if (connection.responseCode !in 200..299) throw IllegalStateException("Download HTTP ${connection.responseCode}")
+                    connection.inputStream.use { input ->
+                        apkFile.outputStream().use { output -> input.copyTo(output) }
+                    }
+                } finally {
+                    connection.disconnect()
+                }
+                if (apkFile.length() < 100_000L) throw IllegalStateException("Downloaded APK is incomplete")
+                runOnUiThread {
+                    if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+                        AlertDialog.Builder(this)
+                            .setTitle("Allow app updates")
+                            .setMessage("Android needs permission to install updates downloaded by this app. Enable “Allow from this source”, return here, then tap Check for Updates again.")
+                            .setPositiveButton("OPEN SETTINGS") { _, _ ->
+                                startActivity(android.content.Intent(
+                                    android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                    android.net.Uri.parse("package:$packageName")
+                                ))
+                            }
+                            .setNegativeButton("CANCEL", null)
+                            .show()
+                    } else {
+                        try {
+                            val uri = androidx.core.content.FileProvider.getUriForFile(
+                                this, "$packageName.fileprovider", apkFile
+                            )
+                            val install = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+                                setDataAndType(uri, "application/vnd.android.package-archive")
+                                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            startActivity(install)
+                        } catch (error: Exception) {
+                            Toast.makeText(this, "Could not open Android installer: ${error.message}", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            } catch (error: Exception) {
+                android.util.Log.e("MovieTicketUpdate", "Update download failed", error)
+                runOnUiThread {
+                    Toast.makeText(this, "Update download failed. Please try again.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
     }
 
     private fun createNotificationChannel() {
@@ -1497,6 +1601,20 @@ private fun showTheatreSuggestions(
             Toast.makeText(this, "Checking Firebase token and registering…", Toast.LENGTH_SHORT).show()
         })
         page.addView(pushCard)
+
+        addSpace(page, 12)
+
+        val updateCard = card()
+        updateCard.addView(addText(LinearLayout(this), "⬆️  APP UPDATES", 14f, gold, true))
+        addSpace(updateCard, 6)
+        updateCard.addView(addText(LinearLayout(this),
+            "Check for new versions and install updates directly from the app.",
+            12f, muted, false))
+        addSpace(updateCard, 8)
+        updateCard.addView(makeButton("CHECK FOR UPDATES", tfiRed) {
+            checkForAppUpdate(silent = false)
+        })
+        page.addView(updateCard)
 
         addSpace(page, 12)
 
