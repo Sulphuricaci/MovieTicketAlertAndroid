@@ -176,8 +176,6 @@ object DistrictAvailabilityChecker {
                 }
 
                 results.add(
-                }
-                results.add(
                     DistrictShow(
                         theatre = theatreName,
                         date = date,
