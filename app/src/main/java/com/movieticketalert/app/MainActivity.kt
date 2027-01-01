@@ -1261,39 +1261,154 @@ private fun showTheatreSuggestions(
     }
 
 
+    
     private fun showProfile() {
         showHeader()
-        addText(page, "Profile & Settings", 23f, white, true)
-        addSpace(page, 14)
 
-        val box = card()
-        box.addView(addText(
-            LinearLayout(this),
-            "Monitoring city", 13f, muted, false
-        ))
-        box.addView(addText(
-            LinearLayout(this),
-            city, 18f, white, true
-        ))
-        box.addView(makeButton("CHANGE CITY", accent) {
-            chooseCity()
-        })
-        page.addView(box)
+        addSpace(page, 12)
+
+        val hero = card()
+        hero.setBackground(rounded(tfiRed, 18f))
+
+        hero.addView(
+            addText(
+                LinearLayout(this),
+                "🌟  YOUR CINEMA SPACE",
+                11f,
+                gold,
+                true
+            )
+        )
+
+        addSpace(hero, 8)
+
+        hero.addView(
+            addText(
+                LinearLayout(this),
+                "PROFILE &\nSETTINGS",
+                25f,
+                white,
+                true
+            )
+        )
+
+        addSpace(hero, 6)
+
+        hero.addView(
+            addText(
+                LinearLayout(this),
+                "Manage your movie alert experience.",
+                13f,
+                white,
+                false
+            )
+        )
+
+        page.addView(hero)
+
+        addSpace(page, 18)
+
+        addText(
+            page,
+            "YOUR PREFERENCES",
+            16f,
+            gold,
+            true
+        )
+
+        addSpace(page, 10)
+
+        val cityBox = card()
+
+        cityBox.addView(
+            addText(
+                LinearLayout(this),
+                "📍  MONITORING CITY",
+                11f,
+                gold,
+                true
+            )
+        )
+
+        addSpace(cityBox, 6)
+
+        cityBox.addView(
+            addText(
+                LinearLayout(this),
+                city,
+                20f,
+                white,
+                true
+            )
+        )
+
+        addSpace(cityBox, 8)
+
+        cityBox.addView(
+            makeButton("CHANGE CITY", tfiRed) {
+                chooseCity()
+            }
+        )
+
+        page.addView(cityBox)
 
         addSpace(page, 12)
 
         val info = card()
-        info.addView(addText(
-            LinearLayout(this),
-            "About alerts", 16f, white, true
-        ))
-        info.addView(addText(
-            LinearLayout(this),
-            "Background checks run approximately every 15 minutes. Android may delay background work.",
-            12f, muted, false
-        ))
+
+        info.addView(
+            addText(
+                LinearLayout(this),
+                "🔔  ALERT MONITORING",
+                14f,
+                gold,
+                true
+            )
+        )
+
+        addSpace(info, 7)
+
+        info.addView(
+            addText(
+                LinearLayout(this),
+                "Background checks run approximately every 15 minutes. Android may delay background work.",
+                12f,
+                muted,
+                false
+            )
+        )
+
         page.addView(info)
+
+        addSpace(page, 12)
+
+        val about = card()
+
+        about.addView(
+            addText(
+                LinearLayout(this),
+                "🎬  MOVIE TICKET ALERT APP",
+                15f,
+                white,
+                true
+            )
+        )
+
+        addSpace(about, 5)
+
+        about.addView(
+            addText(
+                LinearLayout(this),
+                "Made for movie lovers. Powered by the love of Telugu cinema.",
+                12f,
+                muted,
+                false
+            )
+        )
+
+        page.addView(about)
     }
+
 
     private fun saveAlert() {
         val name = movieInput.text.toString().trim()
