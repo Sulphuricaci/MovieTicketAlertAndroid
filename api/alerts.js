@@ -56,6 +56,37 @@ export default async function handler(req, res) {
       });
     }
 
+    if (req.method === "DELETE") {
+      const body = typeof req.body === "string"
+        ? JSON.parse(req.body)
+        : req.body;
+      const deviceId = String(body?.device_id || "").trim();
+      const movie = String(body?.movie_name || "").trim();
+      const city = String(body?.city || "").trim();
+      const theatre = String(body?.theatre || "").trim();
+      const source = String(body?.source || "").trim();
+
+      if (!deviceId || !movie || !city || !theatre || !source) {
+        return res.status(400).json({
+          ok: false,
+          error: "Required fields missing"
+        });
+      }
+
+      const rows = await sql`
+        UPDATE movie_alerts
+        SET active = FALSE, updated_at = NOW()
+        WHERE device_id = ${deviceId}
+          AND lower(trim(movie_name)) = lower(trim(${movie}))
+          AND lower(trim(city)) = lower(trim(${city}))
+          AND lower(trim(theatre)) = lower(trim(${theatre}))
+          AND lower(trim(source)) = lower(trim(${source}))
+          AND active = TRUE
+        RETURNING id
+      `;
+
+      return res.status(200).json({ ok: true, deactivated: rows.length });
+    }
     if (req.method === "GET") {
       const deviceId = String(req.query?.device_id || "").trim();
 
@@ -77,7 +108,7 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, alerts });
     }
 
-    res.setHeader("Allow", "GET, POST");
+    res.setHeader("Allow", "GET, POST, DELETE");
     return res.status(405).json({ ok: false });
   } catch (error) {
     console.error("movie_alerts_api_error", error);
