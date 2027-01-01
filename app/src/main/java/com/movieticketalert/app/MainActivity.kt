@@ -840,7 +840,52 @@ private fun showTheatreSuggestions(
     theatreSuggestions.visibility = View.VISIBLE
 }
 
+    private fun loadAllTheatres() {
+        val movieName = movieInput.text.toString()
+        Toast.makeText(this, "Loading theatres for $city...", Toast.LENGTH_SHORT).show()
+
+        Thread {
+            var connection: HttpURLConnection? = null
+            try {
+                val encodedCity = java.net.URLEncoder.encode(city, "UTF-8")
+                val url = URL("https://movieticketalertandroid.vercel.app/api/theatres?all=1&city=$encodedCity")
+                connection = url.openConnection() as HttpURLConnection
+                connection.requestMethod = "GET"
+                connection.connectTimeout = 15000
+                connection.readTimeout = 15000
+
+                val response = connection.inputStream.bufferedReader().use { it.readText() }
+                val results = JSONObject(response).optJSONArray("results") ?: JSONArray()
+                val names = mutableListOf<String>()
+                for (i in 0 until results.length()) {
+                    val item = results.optJSONObject(i) ?: continue
+                    val name = item.optString("name").trim()
+                    if (name.isNotBlank()) names.add(name)
+                }
+
+                runOnUiThread {
+                    if (names.isEmpty()) {
+                        Toast.makeText(this, "No theatres listed for $city yet.", Toast.LENGTH_LONG).show()
+                    } else {
+                        selectedTheatres.addAll(names)
+                        renderTab(currentTab)
+                        movieInput.setText(movieName)
+                        movieInput.setSelection(movieInput.text.length)
+                        Toast.makeText(this, "${names.size} theatres loaded for $city.", Toast.LENGTH_LONG).show()
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    Toast.makeText(this, "Could not load theatres. Please try again.", Toast.LENGTH_LONG).show()
+                }
+            } finally {
+                connection?.disconnect()
+            }
+        }.start()
+    }
+
     private fun addTheatre() {
+        val movieName = movieInput.text.toString()
         val name = theatreInput.text.toString().trim()
 
         if (name.isBlank()) {
@@ -852,6 +897,8 @@ private fun showTheatreSuggestions(
         theatreInput.text.clear()
 
         renderTab(currentTab)
+        movieInput.setText(movieName)
+        movieInput.setSelection(movieInput.text.length)
 
         Toast.makeText(
             this,
