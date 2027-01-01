@@ -29,13 +29,13 @@ import java.util.concurrent.TimeUnit
 
 class MainActivity : Activity() {
 
-    private val bg = Color.rgb(8, 9, 16)
-private val panel = Color.rgb(24, 25, 35)
-private val accent = Color.rgb(232, 184, 74)
-private val white = Color.rgb(255, 250, 240)
-private val muted = Color.rgb(164, 160, 155)
-private val tfiRed = Color.rgb(190, 28, 48)
-private val gold = Color.rgb(232, 184, 74)
+    private val bg = Color.rgb(248, 248, 251)
+private val panel = Color.rgb(255, 255, 255)
+private val accent = Color.rgb(239, 55, 99)
+private val white = Color.rgb(34, 35, 42)
+private val muted = Color.rgb(119, 122, 132)
+private val tfiRed = Color.rgb(239, 55, 99)
+private val gold = Color.rgb(239, 55, 99)
 
     private val telanganaCities = listOf(
         "Hyderabad", "Warangal", "Hanamkonda", "Karimnagar",
@@ -139,7 +139,7 @@ private var isSelectingTheatre = false
     val nav = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER
-        setBackgroundColor(Color.rgb(16, 13, 20))
+        setBackgroundColor(Color.rgb(255, 255, 255))
         setPadding(dp(5), dp(9), dp(5), dp(8))
         elevation = dp(12).toFloat()
     }
@@ -159,7 +159,7 @@ private var isSelectingTheatre = false
             gravity = Gravity.CENTER
             setPadding(dp(4), dp(5), dp(4), dp(5))
             background = if (selected) {
-                rounded(Color.rgb(48, 25, 28), 14)
+                rounded(Color.rgb(255, 235, 241), 14)
             } else {
                 null
             }
@@ -222,14 +222,14 @@ private var isSelectingTheatre = false
     }
 
     header.addView(TextView(this).apply {
-        text = "🎬  T F I   C I N E M A"
+        text = "It All Starts Here!"
         textSize = 23f
         typeface = android.graphics.Typeface.DEFAULT_BOLD
         setTextColor(gold)
     })
 
     header.addView(TextView(this).apply {
-        text = "TELUGU FILM INDUSTRY"
+        text = "Discover movies, events and more"
         textSize = 10f
         letterSpacing = 0.25f
         setTextColor(muted)
@@ -262,7 +262,7 @@ private var isSelectingTheatre = false
     }
 
     hero.addView(TextView(this).apply {
-        text = "THE BIG SCREEN EXPERIENCE"
+        text = "MOVIES • THEATRES • TICKET ALERTS"
         textSize = 10f
         letterSpacing = 0.2f
         setTextColor(gold)
@@ -271,7 +271,7 @@ private var isSelectingTheatre = false
     addSpace(hero, 12)
 
     hero.addView(TextView(this).apply {
-        text = "Your Movie.\nYour Theatre.\nYour Ticket Alert."
+        text = "Find your next\nfavourite movie."
         textSize = 27f
         typeface = android.graphics.Typeface.DEFAULT_BOLD
         setTextColor(white)
@@ -281,7 +281,7 @@ private var isSelectingTheatre = false
     addSpace(hero, 10)
 
     hero.addView(TextView(this).apply {
-        text = "Never miss the moment tickets go live."
+        text = "Track BookMyShow and District availability in one place."
         textSize = 13f
         setTextColor(muted)
     })
@@ -297,7 +297,7 @@ private var isSelectingTheatre = false
     addSpace(page, 20)
 
     addText(
-        page, "YOUR CINEMA EXPERIENCE", 17f, gold, true
+        page, "Explore & get alerts", 20f, white, true
     )
 
     addSpace(page, 10)
@@ -305,7 +305,7 @@ private var isSelectingTheatre = false
     val banner = card()
 
     banner.addView(TextView(this).apply {
-        text = "🎟  MOVIE TICKET ALERTS"
+        text = "🎟  Never miss ticket availability"
         textSize = 18f
         typeface = android.graphics.Typeface.DEFAULT_BOLD
         setTextColor(white)
@@ -314,7 +314,7 @@ private var isSelectingTheatre = false
     addSpace(banner, 7)
 
     banner.addView(TextView(this).apply {
-        text = "Search any movie and theatre. Select BookMyShow or District and save your alert."
+        text = "Search for any movie, choose your city and theatre, then create an alert when tickets become available."
         textSize = 13f
         setTextColor(muted)
     })
@@ -362,7 +362,7 @@ private var isSelectingTheatre = false
         hero.addView(
             addText(
                 LinearLayout(this),
-                "FIND YOUR\nNEXT BLOCKBUSTER",
+                "Find your next\nblockbuster",
                 25f,
                 white,
                 true
@@ -387,9 +387,9 @@ private var isSelectingTheatre = false
 
         addText(
             page,
-            "DISCOVER & TRACK",
-            16f,
-            gold,
+            "Discover & track",
+            18f,
+            white,
             true
         )
 
@@ -413,7 +413,7 @@ private var isSelectingTheatre = false
     }
 
     private fun showAlertForm() {
-        addText(page, "CREATE TICKET ALERT", 13f, accent, true)
+        addText(page, "Create a ticket alert", 18f, white, true)
         addSpace(page, 8)
 
         movieInput = EditText(this).apply {
