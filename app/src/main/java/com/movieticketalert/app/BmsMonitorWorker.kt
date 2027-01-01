@@ -117,7 +117,7 @@ class BmsMonitorWorker(
             Intent.ACTION_VIEW,
             Uri.parse(pageUrl)
         ).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
 
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or
