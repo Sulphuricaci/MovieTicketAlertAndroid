@@ -1689,6 +1689,27 @@ private fun showTheatreSuggestions(
         )
 
         page.addView(about)
+
+        addSpace(page, 12)
+        val accountCard = card()
+        accountCard.addView(addText(LinearLayout(this), "☁️  CLOUD ACCOUNT", 14f, gold, true))
+        addSpace(accountCard, 6)
+        val signedInEmail = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.email ?: "Signed in"
+        accountCard.addView(addText(LinearLayout(this), "Account: $signedInEmail", 12f, white, false))
+        addSpace(accountCard, 8)
+        accountCard.addView(makeButton("SIGN OUT", tfiRed) {
+            AlertDialog.Builder(this)
+                .setTitle("Sign out?")
+                .setMessage("Your cloud-saved alerts remain linked to your account.")
+                .setPositiveButton("SIGN OUT") { _, _ ->
+                    com.google.firebase.auth.FirebaseAuth.getInstance().signOut()
+                    startActivity(android.content.Intent(this, LoginActivity::class.java))
+                    finish()
+                }
+                .setNegativeButton("CANCEL", null)
+                .show()
+        })
+        page.addView(accountCard)
     }
 
 
