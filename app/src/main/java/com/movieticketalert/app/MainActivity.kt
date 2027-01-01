@@ -1,4 +1,3 @@
-
 package com.movieticketalert.app
 
 import android.Manifest
@@ -13,6 +12,10 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.widget.*
@@ -56,6 +59,11 @@ class MainActivity : Activity() {
     private lateinit var page: LinearLayout
     private lateinit var movieInput: EditText
     private lateinit var theatreInput: EditText
+    private lateinit var movieSuggestions: LinearLayout
+
+    private val searchHandler = Handler(Looper.getMainLooper())
+    private var searchRunnable: Runnable? = null
+    private var isSelectingMovie = false
 
     private var city = "Hyderabad"
     private var currentTab = "Home"
@@ -204,43 +212,30 @@ class MainActivity : Activity() {
         showHeader()
 
         val hero = card()
-        hero.addView(
-            addText(
-                LinearLayout(this),
-                "It All Starts Here!",
-                23f, white, true
-            )
-        )
-        hero.addView(
-            addText(
-                LinearLayout(this),
-                "Movies, shows and ticket alerts in one place.",
-                13f, muted, false
-            )
-        )
+        hero.addView(addText(
+            LinearLayout(this), "It All Starts Here!", 23f, white, true
+        ))
+        hero.addView(addText(
+            LinearLayout(this),
+            "Movies, shows and ticket alerts in one place.",
+            13f, muted, false
+        ))
         hero.addView(spaceView(10))
-        hero.addView(makeButton("CHOOSE CITY", accent) {
-            chooseCity()
-        })
+        hero.addView(makeButton("CHOOSE CITY", accent) { chooseCity() })
         page.addView(hero)
 
         addSpace(page, 14)
 
         val banner = card()
-        banner.addView(
-            addText(
-                LinearLayout(this),
-                "Discover movies around you",
-                16f, white, true
-            )
-        )
-        banner.addView(
-            addText(
-                LinearLayout(this),
-                "Search movies and theatres to create alerts.",
-                12f, muted, false
-            )
-        )
+        banner.addView(addText(
+            LinearLayout(this),
+            "Discover movies around you", 16f, white, true
+        ))
+        banner.addView(addText(
+            LinearLayout(this),
+            "Search movies and theatres to create alerts.",
+            12f, muted, false
+        ))
         page.addView(banner)
 
         addSpace(page, 18)
@@ -276,7 +271,7 @@ class MainActivity : Activity() {
         addSpace(page, 8)
 
         movieInput = EditText(this).apply {
-            hint = "Search / enter any movie name"
+            hint = "Search movie (type 2 letters)"
             setHintTextColor(muted)
             setTextColor(white)
             textSize = 15f
@@ -289,6 +284,21 @@ class MainActivity : Activity() {
             movieInput,
             LinearLayout.LayoutParams(-1, dp(50))
         )
+
+        movieSuggestions = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            background = rounded(panel, 10)
+        }
+
+        page.addView(
+            movieSuggestions,
+            LinearLayout.LayoutParams(-1, -2).apply {
+                topMargin = dp(4)
+            }
+        )
+
+        setupMovieAutocomplete()
 
         addSpace(page, 14)
         addText(page, "SELECT BOOKING SOURCE", 12f, muted, true)
@@ -367,6 +377,157 @@ class MainActivity : Activity() {
             }
         )
     }
+        private fun setupMovieAutocomplete() {
+        movieInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(
+                s: CharSequence?, start: Int, count: Int, after: Int
+            ) {}
+
+            override fun onTextChanged(
+                s: CharSequence?, start: Int, before: Int, count: Int
+            ) {
+                if (isSelectingMovie) return
+
+                val query = s?.toString()?.trim() ?: ""
+
+                searchRunnable?.let { searchHandler.removeCallbacks(it) }
+
+                if (query.length < 2) {
+                    movieSuggestions.removeAllViews()
+                    movieSuggestions.visibility = View.GONE
+                    return
+                }
+
+                searchRunnable = Runnable {
+                    searchMovies(query)
+                }
+
+                searchHandler.postDelayed(searchRunnable!!, 400)
+            }
+
+            override fun afterTextChanged(s: Editable?) {}
+        })
+    }
+
+    private fun searchMovies(query: String) {
+        Thread {
+            var connection: HttpURLConnection? = null
+
+            try {
+                val encoded = java.net.URLEncoder.encode(
+                    query, "UTF-8"
+                )
+
+                val url = URL(
+                    "https://movieticketalertandroid.vercel.app/api/movies?q=$encoded"
+                )
+
+                connection = url.openConnection() as HttpURLConnection
+                connection.requestMethod = "GET"
+                connection.connectTimeout = 15000
+                connection.readTimeout = 15000
+
+                val response = connection.inputStream.bufferedReader().use {
+                    it.readText()
+                }
+
+                val json = JSONObject(response)
+                val results = json.optJSONArray("results") ?: JSONArray()
+
+                val movies = mutableListOf<Pair<String, String>>()
+
+                for (i in 0 until results.length()) {
+                    val item = results.optJSONObject(i) ?: continue
+                    val title = item.optString("title").trim()
+                    val releaseDate = item.optString("release_date")
+
+                    if (title.isNotBlank()) {
+                        val year = if (releaseDate.length >= 4) {
+                            releaseDate.substring(0, 4)
+                        } else {
+                            ""
+                        }
+
+                        movies.add(Pair(title, year))
+                    }
+                }
+
+                runOnUiThread {
+                    if (movieInput.text.toString().trim() == query) {
+                        showMovieSuggestions(movies)
+                    }
+                }
+
+            } catch (e: Exception) {
+                runOnUiThread {
+                    if (movieInput.text.toString().trim() == query) {
+                        movieSuggestions.removeAllViews()
+                        movieSuggestions.visibility = View.GONE
+                    }
+                }
+            } finally {
+                connection?.disconnect()
+            }
+        }.start()
+    }
+
+    private fun showMovieSuggestions(
+        movies: List<Pair<String, String>>
+    ) {
+        movieSuggestions.removeAllViews()
+
+        if (movies.isEmpty()) {
+            movieSuggestions.visibility = View.GONE
+            return
+        }
+
+        movies.forEach { movie ->
+            val title = movie.first
+            val year = movie.second
+
+            val item = TextView(this).apply {
+                text = if (year.isNotBlank()) {
+                    "$title  ($year)"
+                } else {
+                    title
+                }
+
+                textSize = 14f
+                setTextColor(white)
+                setPadding(dp(14), dp(13), dp(14), dp(13))
+                setOnClickListener {
+                    isSelectingMovie = true
+                    movieInput.setText(title)
+                    movieInput.setSelection(movieInput.text.length)
+                    isSelectingMovie = false
+
+                    movieSuggestions.removeAllViews()
+                    movieSuggestions.visibility = View.GONE
+
+                    val keyboard = getSystemService(
+                        INPUT_METHOD_SERVICE
+                    ) as android.view.inputmethod.InputMethodManager
+
+                    keyboard.hideSoftInputFromWindow(
+                        movieInput.windowToken, 0
+                    )
+                }
+            }
+
+            movieSuggestions.addView(item)
+
+            val divider = View(this).apply {
+                setBackgroundColor(Color.rgb(52, 58, 72))
+            }
+
+            movieSuggestions.addView(
+                divider,
+                LinearLayout.LayoutParams(-1, dp(1))
+            )
+        }
+
+        movieSuggestions.visibility = View.VISIBLE
+    }
 
     private fun addTheatre() {
         val name = theatreInput.text.toString().trim()
@@ -380,6 +541,7 @@ class MainActivity : Activity() {
         theatreInput.text.clear()
 
         renderTab(currentTab)
+
         Toast.makeText(
             this,
             "Theatre added",
@@ -454,42 +616,34 @@ class MainActivity : Activity() {
             savedAlerts.toList().forEach { alert ->
                 val parts = alert.split("|", limit = 3)
                 val movie = parts.getOrElse(0) { "Movie" }
-                val theatres = parts.getOrElse(1) { "Theatres not specified" }
-                val sources = parts.getOrElse(2) { "BookMyShow, District" }
+                val theatres = parts.getOrElse(1) {
+                    "Theatres not specified"
+                }
+                val sources = parts.getOrElse(2) {
+                    "BookMyShow, District"
+                }
 
                 val box = card()
 
-                box.addView(
-                    addText(
-                        LinearLayout(this),
-                        "🎬  $movie",
-                        15f, white, true
-                    )
-                )
+                box.addView(addText(
+                    LinearLayout(this),
+                    "🎬  $movie", 15f, white, true
+                ))
 
-                box.addView(
-                    addText(
-                        LinearLayout(this),
-                        "📍  $city",
-                        12f, muted, false
-                    )
-                )
+                box.addView(addText(
+                    LinearLayout(this),
+                    "📍  $city", 12f, muted, false
+                ))
 
-                box.addView(
-                    addText(
-                        LinearLayout(this),
-                        "🏢  $theatres",
-                        12f, muted, false
-                    )
-                )
+                box.addView(addText(
+                    LinearLayout(this),
+                    "🏢  $theatres", 12f, muted, false
+                ))
 
-                box.addView(
-                    addText(
-                        LinearLayout(this),
-                        "🔔  $sources",
-                        12f, accent, true
-                    )
-                )
+                box.addView(addText(
+                    LinearLayout(this),
+                    "🔔  $sources", 12f, accent, true
+                ))
 
                 box.addView(TextView(this).apply {
                     text = "REMOVE ALERT"
@@ -504,382 +658,4 @@ class MainActivity : Activity() {
 
                         if (savedAlerts.isEmpty()) {
                             WorkManager.getInstance(this@MainActivity)
-                                .cancelUniqueWork(
-                                    BmsMonitorWorker.UNIQUE_WORK
-                                )
-                        }
-                    }
-                })
-
-                page.addView(box)
-                addSpace(page, 7)
-            }
-        }
-
-        addSpace(page, 8)
-
-        page.addView(
-            makeButton(
-                "STOP BACKGROUND MONITORING",
-                Color.rgb(90, 48, 57)
-            ) {
-                WorkManager.getInstance(this)
-                    .cancelUniqueWork(BmsMonitorWorker.UNIQUE_WORK)
-
-                Toast.makeText(
-                    this,
-                    "Background monitoring stopped",
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
-        )
-    }
-
-    private fun showEvents() {
-        showHeader()
-        addText(page, "Live Events", 24f, white, true)
-        addSpace(page, 8)
-
-        val box = card()
-        box.addView(
-            addText(
-                LinearLayout(this),
-                "Concerts • Sports • Live shows",
-                16f, white, true
-            )
-        )
-        box.addView(
-            addText(
-                LinearLayout(this),
-                "Live event discovery will be added later.",
-                13f, muted, false
-            )
-        )
-        page.addView(box)
-    }
-
-    private fun showProfile() {
-        showHeader()
-        addText(page, "Profile & Settings", 23f, white, true)
-        addSpace(page, 14)
-
-        val box = card()
-        box.addView(
-            addText(
-                LinearLayout(this),
-                "Monitoring city",
-                13f, muted, false
-            )
-        )
-        box.addView(
-            addText(
-                LinearLayout(this),
-                city,
-                18f, white, true
-            )
-        )
-        box.addView(makeButton("CHANGE CITY", accent) {
-            chooseCity()
-        })
-        page.addView(box)
-
-        addSpace(page, 12)
-
-        val info = card()
-        info.addView(
-            addText(
-                LinearLayout(this),
-                "About alerts",
-                16f, white, true
-            )
-        )
-        info.addView(
-            addText(
-                LinearLayout(this),
-                "Background checks run approximately every 15 minutes. Android may delay background work.",
-                12f, muted, false
-            )
-        )
-        page.addView(info)
-    }
-
-    private fun saveAlert() {
-        val name = movieInput.text.toString().trim()
-        val places = selectedTheatres.toList()
-        val sources = selectedSources.toList()
-
-        if (name.isBlank()) {
-            movieInput.error = "Enter movie name"
-            return
-        }
-
-        if (sources.isEmpty()) {
-            Toast.makeText(
-                this,
-                "Select BookMyShow or District",
-                Toast.LENGTH_SHORT
-            ).show()
-            return
-        }
-
-        if (places.isEmpty()) {
-            Toast.makeText(
-                this,
-                "Add at least one theatre",
-                Toast.LENGTH_SHORT
-            ).show()
-            return
-        }
-
-        savedAlerts.add(
-            "${name.replace('|', ' ')}|" +
-            "${places.joinToString(", ")}|" +
-            "${sources.joinToString(", ")}"
-        )
-
-        persistAlerts()
-        syncAlertToBackend(name, places, sources)
-        startMonitoring()
-
-        Toast.makeText(
-            this,
-            "Alert saved on phone. Backend sync started.",
-            Toast.LENGTH_LONG
-        ).show()
-
-        renderTab("Home")
-    }
-
-    private fun persistAlerts() {
-        prefs.edit()
-            .putStringSet("alerts", savedAlerts.toSet())
-            .apply()
-    }
-
-    private fun syncAlertToBackend(
-        movie: String,
-        theatres: List<String>,
-        sources: List<String>
-    ) {
-        val deviceId = prefs.getString("device_id", null)
-            ?: UUID.randomUUID().toString().also {
-                prefs.edit().putString("device_id", it).apply()
-            }
-
-        Thread {
-            var successful = true
-
-            for (theatre in theatres) {
-                var connection: HttpURLConnection? = null
-
-                try {
-                    val url = URL(
-                        "https://movieticketalertandroid.vercel.app/api/alerts"
-                    )
-
-                    connection = url.openConnection() as HttpURLConnection
-                    connection.requestMethod = "POST"
-                    connection.connectTimeout = 15000
-                    connection.readTimeout = 15000
-                    connection.doOutput = true
-                    connection.setRequestProperty(
-                        "Content-Type",
-                        "application/json"
-                    )
-
-                    val body = JSONObject().apply {
-                        put("device_id", deviceId)
-                        put("movie_name", movie)
-                        put("city", city)
-                        put("theatre", theatre)
-                        put("sources", JSONArray(sources))
-                   }
-                    connection.outputStream.use { output ->
-                        output.write(
-                            body.toString().toByteArray(Charsets.UTF_8)
-                        )
-                    }
-
-                    if (connection.responseCode !in 200..299) {
-                        successful = false
-                    }
-                } catch (e: Exception) {
-                    successful = false
-                } finally {
-                    connection?.disconnect()
-                }
-            }
-
-            runOnUiThread {
-                Toast.makeText(
-                    this,
-                    if (successful) "Backend sync successful"
-                    else "Backend sync failed. Phone alert is saved.",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
-        }.start()
-    }
-
-    private fun startMonitoring() {
-        val constraints = Constraints.Builder()
-            .setRequiredNetworkType(NetworkType.CONNECTED)
-            .build()
-
-        val periodic =
-            PeriodicWorkRequestBuilder<BmsMonitorWorker>(
-                15, TimeUnit.MINUTES
-            )
-                .setConstraints(constraints)
-                .build()
-
-        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
-            BmsMonitorWorker.UNIQUE_WORK,
-            ExistingPeriodicWorkPolicy.UPDATE,
-            periodic
-        )
-
-        val once = OneTimeWorkRequestBuilder<BmsMonitorWorker>()
-            .setConstraints(constraints)
-            .build()
-
-        WorkManager.getInstance(this).enqueue(once)
-    }
-
-    private fun testNotification() {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            requestPermissions(
-                arrayOf(Manifest.permission.POST_NOTIFICATIONS), 100
-            )
-            return
-        }
-
-        val builder = if (Build.VERSION.SDK_INT >= 26) {
-            Notification.Builder(this, "movie_alerts")
-        } else {
-            Notification.Builder(this)
-        }
-
-        val notification = builder
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("Movie Ticket Alert")
-            .setContentText("Test notification is working.")
-            .setAutoCancel(true)
-            .build()
-
-        getSystemService(NotificationManager::class.java)
-            .notify(1001, notification)
-    }
-
-    private fun chooseCity() {
-        val input = EditText(this).apply {
-            hint = "Enter Telangana city"
-            setText(city)
-            setSingleLine(true)
-        }
-
-        AlertDialog.Builder(this)
-            .setTitle("Choose Telangana city")
-            .setItems(
-                (telanganaCities + "Other / Enter city").toTypedArray()
-            ) { _, which ->
-                if (which < telanganaCities.size) {
-                    saveCity(telanganaCities[which])
-                } else {
-                    showCustomCityDialog()
-                }
-            }
-            .setNeutralButton("TYPE CITY") { _, _ ->
-                showCustomCityDialog()
-            }
-            .show()
-    }
-
-    private fun showCustomCityDialog() {
-        val input = EditText(this).apply {
-            hint = "Enter city name"
-            setText(city)
-            setSingleLine(true)
-        }
-
-        AlertDialog.Builder(this)
-            .setTitle("Enter city")
-            .setView(input)
-            .setPositiveButton("SAVE") { _, _ ->
-                val value = input.text.toString().trim()
-                if (value.isNotBlank()) saveCity(value)
-            }
-            .setNegativeButton("CANCEL", null)
-            .show()
-    }
-
-    private fun saveCity(value: String) {
-        city = value
-        prefs.edit().putString("city", city).apply()
-        renderTab(currentTab)
-    }
-
-    private fun card(): LinearLayout =
-        LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(13), dp(14), dp(13))
-            background = rounded(panel, 15)
-        }
-
-    private fun addText(
-        parent: LinearLayout,
-        value: String,
-        size: Float,
-        color: Int,
-        bold: Boolean
-    ): TextView {
-        val view = TextView(this).apply {
-            text = value
-            textSize = size
-            setTextColor(color)
-            if (bold) typeface = Typeface.DEFAULT_BOLD
-            setLineSpacing(dp(2).toFloat(), 1f)
-        }
-
-        if (parent === page) parent.addView(view)
-        return view
-    }
-
-    private fun makeButton(
-        label: String,
-        color: Int,
-        action: () -> Unit
-    ): Button =
-        Button(this).apply {
-            text = label
-            textSize = 12f
-            isAllCaps = false
-            setTextColor(white)
-            background = rounded(color, 12)
-            setOnClickListener { action() }
-        }
-
-    private fun rounded(
-        color: Int,
-        radius: Int
-    ) = GradientDrawable().apply {
-        setColor(color)
-        cornerRadius = dp(radius).toFloat()
-    }
-
-    private fun addSpace(parent: LinearLayout, height: Int) {
-        parent.addView(spaceView(height))
-    }
-
-    private fun spaceView(height: Int): View =
-        View(this).apply {
-            layoutParams = LinearLayout.LayoutParams(1, dp(height))
-        }
-
-    private fun dp(value: Int): Int =
-        (value * resources.displayMetrics.density).toInt()
-    }
-    
+                                .cancelUniqu
