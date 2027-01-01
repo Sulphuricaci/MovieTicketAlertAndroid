@@ -17,6 +17,8 @@ import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.net.URLEncoder
+import org.json.JSONObject
 
 class BmsMonitorWorker(
     context: Context,
@@ -34,7 +36,7 @@ class BmsMonitorWorker(
             Context.MODE_PRIVATE
         )
 
-        val alerts = prefs.getStringSet("alerts", emptySet()) ?: emptySet()
+        val alerts = syncBackendAlerts(prefs)
         if (alerts.isEmpty()) return Result.success()
 
         // Build unique source + city checks from saved alerts.
@@ -143,17 +145,20 @@ class BmsMonitorWorker(
                             val available = show.seats
                                 ?: show.areas.sumOf { it.available }
 
-                            val stateKey = (
-                                "district_" + movieName + "_" +
-                                show.theatre + "_" + show.date + "_" +
-                                show.time + "_" + show.language + "_" +
-                                show.format
-                            ).hashCode().toString()
+                            val stateValue = listOf(
+                                "district", movieName, show.theatre,
+                                show.date, show.time, show.language, show.format
+                            ).joinToString("|").lowercase(Locale.ROOT)
+                            val stateKey = "district_" +
+                                MessageDigest.getInstance("SHA-256")
+                                    .digest(stateValue.toByteArray())
+                                    .take(16)
+                                    .joinToString("") { "%02x".format(it) }
 
                             val previous = prefs.getInt(stateKey, -1)
 
                             if (show.bookable && available > 0 &&
-                                (previous <= 0 || available > previous)
+                                previous <= 0
                             ) {
                                 sendDistrictAvailabilityNotification(
                                     movieName,
@@ -199,49 +204,9 @@ class BmsMonitorWorker(
                 val hashKey = "${key}_page_hash"
                 val oldHash = prefs.getString(hashKey, null)
 
-                // First successful check stores a baseline.
-                // Later page changes trigger a verification notification.
-                if (oldHash != null && oldHash != hash) {
-                    for (alert in alerts) {
-                        val parts = alert.split("|", limit = 4)
-
-                        val movieName =
-                            parts.getOrElse(0) { "" }.trim()
-
-                        val selectedTheatres =
-                            parts.getOrElse(1) { "Not specified" }.trim()
-
-                        val selectedSources = parts.getOrElse(2) {
-                            "BookMyShow, District"
-                        }.split(",").map { it.trim() }
-
-                        val alertCity = parts.getOrElse(3) {
-                            "Hyderabad"
-                        }.trim()
-
-                        val alertCitySlug =
-                            when (alertCity.lowercase(Locale.ROOT)) {
-                                "hyderabad" -> "hyderabad"
-                                "warangal", "hanamkonda", "hanumakonda" ->
-                                    "warangal"
-                                else -> null
-                            }
-
-                        if (
-                            alertCitySlug == citySlug &&
-                            selectedSources.contains(source) &&
-                            movieName.isNotEmpty() &&
-                            page.contains(movieName, ignoreCase = true)
-                        ) {
-                            sendDetailedNotification(
-                                source,
-                                movieName,
-                                selectedTheatres,
-                                pageUrl
-                            )
-                        }
-                    }
-                }
+                // Page changes do not prove seat availability.
+                // Store a diagnostic baseline only; verified show/seat data
+                // is required before sending a BookMyShow ticket notification.
 
                 prefs.edit().putString(hashKey, hash).apply()
 
@@ -255,6 +220,56 @@ class BmsMonitorWorker(
         } else {
             Result.retry()
         }
+    }
+
+
+    private fun syncBackendAlerts(
+        prefs: android.content.SharedPreferences
+    ): Set<String> {
+        val local = prefs.getStringSet("alerts", emptySet())?.toMutableSet()
+            ?: mutableSetOf()
+        val deviceId = prefs.getString("device_id", null) ?: return local
+
+        var connection: HttpURLConnection? = null
+        try {
+            val encodedId = URLEncoder.encode(deviceId, "UTF-8")
+            connection = (URL(
+                "https://movieticketalertandroid.vercel.app/api/alerts?device_id=$encodedId"
+            ).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 12000
+                readTimeout = 12000
+                setRequestProperty("Accept", "application/json")
+            }
+
+            if (connection.responseCode !in 200..299) return local
+            val response = connection.inputStream.bufferedReader().use { it.readText() }
+            val rows = JSONObject(response).optJSONArray("alerts") ?: return local
+
+            for (index in 0 until rows.length()) {
+                val row = rows.optJSONObject(index) ?: continue
+                val movie = row.optString("movie_name").trim()
+                val theatre = row.optString("theatre").trim()
+                val source = row.optString("source").trim()
+                val city = row.optString("city").trim()
+                if (movie.isBlank() || theatre.isBlank() || city.isBlank()) continue
+                if (source != "BookMyShow" && source != "District") continue
+
+                local.add(
+                    movie.replace('|', ' ') + "|" +
+                    theatre.replace('|', ' ') + "|" +
+                    source + "|" +
+                    city.replace('|', ' ')
+                )
+            }
+
+            prefs.edit().putStringSet("alerts", local).apply()
+        } catch (e: Exception) {
+            // Keep local monitoring available if the backend is temporarily down.
+        } finally {
+            connection?.disconnect()
+        }
+        return local
     }
 
 private fun sendDistrictAvailabilityNotification(
