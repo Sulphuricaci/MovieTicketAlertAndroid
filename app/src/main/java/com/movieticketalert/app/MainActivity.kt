@@ -345,7 +345,7 @@ private var isSelectingTheatre = false
         addSpace(page, 12)
 
         val hero = card()
-        hero.setBackground(rounded(tfiRed, 18f))
+        hero.setBackground(rounded(tfiRed, 18))
 
         hero.addView(
             addText(
@@ -998,7 +998,7 @@ private fun showTheatreSuggestions(
                 val box = card()
 
                 box.setBackground(
-                    rounded(panel, 18f)
+                    rounded(panel, 18)
                 )
 
                 val topLine = View(this).apply {
@@ -1117,7 +1117,7 @@ private fun showTheatreSuggestions(
                         dp(12),
                         dp(12)
                     )
-                    background = rounded(tfiRed, 10f)
+                    background = rounded(tfiRed, 10)
 
                     setOnClickListener {
                         savedAlerts.remove(alert)
@@ -1173,7 +1173,7 @@ private fun showTheatreSuggestions(
         addSpace(page, 12)
 
         val hero = card()
-        hero.setBackground(rounded(tfiRed, 18f))
+        hero.setBackground(rounded(tfiRed, 18))
 
         hero.addView(
             addText(
@@ -1268,7 +1268,7 @@ private fun showTheatreSuggestions(
         addSpace(page, 12)
 
         val hero = card()
-        hero.setBackground(rounded(tfiRed, 18f))
+        hero.setBackground(rounded(tfiRed, 18))
 
         hero.addView(
             addText(
