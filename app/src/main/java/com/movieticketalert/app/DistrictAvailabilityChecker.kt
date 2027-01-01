@@ -6,6 +6,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
+import android.util.Log
 
 data class DistrictShow(
     val theatre: String,
@@ -92,16 +93,21 @@ object DistrictAvailabilityChecker {
             )
 
             val status = connection.responseCode
+            val contentType = connection.contentType ?: "unknown"
+            Log.i("DistrictCheck", "GET $url -> HTTP $status, type=$contentType")
 
             if (status !in 200..299) {
-                throw IllegalStateException(
-                    "District returned HTTP $status"
-                )
+                val errorSample = try {
+                    (connection.errorStream ?: connection.inputStream)
+                        .bufferedReader().use { it.readText().take(300) }
+                } catch (_: Exception) { "" }
+                Log.w("DistrictCheck", "District HTTP $status body=$errorSample")
+                throw IllegalStateException("District returned HTTP $status")
             }
 
-            return connection.inputStream
-                .bufferedReader()
-                .use { it.readText() }
+            val body = connection.inputStream.bufferedReader().use { it.readText() }
+            Log.i("DistrictCheck", "District response chars=${body.length}, nextData=${body.contains("__NEXT_DATA__")}")
+            return body
 
         } finally {
             connection.disconnect()
