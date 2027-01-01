@@ -201,7 +201,6 @@ private var isSelectingTheatre = false
     }
 
     private fun showHeader() {
-    private fun showHeader() {
     val header = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(4), dp(8), dp(4), dp(12))
