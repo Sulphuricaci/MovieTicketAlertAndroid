@@ -31,6 +31,32 @@ export default async function handler(req, res) {
       ADD COLUMN IF NOT EXISTS device_id TEXT NOT NULL DEFAULT 'legacy'
     `;
 
+    // Remove legacy duplicate active alerts before enforcing uniqueness.
+    await sql`
+      DELETE FROM movie_alerts older
+      USING movie_alerts newer
+      WHERE older.active = TRUE
+        AND newer.active = TRUE
+        AND older.id < newer.id
+        AND older.device_id = newer.device_id
+        AND lower(trim(older.movie_name)) = lower(trim(newer.movie_name))
+        AND lower(trim(older.city)) = lower(trim(newer.city))
+        AND lower(trim(older.source)) = lower(trim(newer.source))
+        AND lower(trim(older.theatre)) = lower(trim(newer.theatre))
+    `;
+
+    await sql`
+      CREATE UNIQUE INDEX IF NOT EXISTS movie_alerts_active_unique
+      ON movie_alerts (
+        device_id,
+        (lower(trim(movie_name))),
+        (lower(trim(city))),
+        (lower(trim(source))),
+        (lower(trim(theatre)))
+      )
+      WHERE active = TRUE
+    `;
+
     return res.status(200).json({
       ok: true,
       database: "connected",
