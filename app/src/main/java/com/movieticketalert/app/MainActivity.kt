@@ -84,6 +84,7 @@ private var isSelectingTheatre = false
         )
 
         createNotificationChannel()
+        registerForRemotePush()
 
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
@@ -97,6 +98,47 @@ private var isSelectingTheatre = false
         buildApp()
 
         if (savedAlerts.isNotEmpty()) startMonitoring()
+    }
+
+
+    private fun registerForRemotePush() {
+        val deviceId = prefs.getString("device_id", null)
+            ?: UUID.randomUUID().toString().also {
+                prefs.edit().putString("device_id", it).apply()
+            }
+
+        com.google.firebase.messaging.FirebaseMessaging.getInstance().token
+            .addOnSuccessListener { token ->
+                Thread {
+                    var connection: HttpURLConnection? = null
+                    try {
+                        connection = (URL("https://movieticketalertandroid.vercel.app/api/register-device")
+                            .openConnection() as HttpURLConnection).apply {
+                            requestMethod = "POST"
+                            connectTimeout = 15000
+                            readTimeout = 15000
+                            doOutput = true
+                            setRequestProperty("Content-Type", "application/json")
+                        }
+                        val body = JSONObject().put("device_id", deviceId)
+                            .put("fcm_token", token).toString()
+                        connection.outputStream.use {
+                            it.write(body.toByteArray(Charsets.UTF_8))
+                        }
+                        val status = connection.responseCode
+                        if (status !in 200..299) {
+                            android.util.Log.w("MovieTicketPush", "Token registration failed: HTTP $status")
+                        }
+                    } catch (error: Exception) {
+                        android.util.Log.e("MovieTicketPush", "Token registration error", error)
+                    } finally {
+                        connection?.disconnect()
+                    }
+                }.start()
+            }
+            .addOnFailureListener { error ->
+                android.util.Log.e("MovieTicketPush", "FCM token unavailable", error)
+            }
     }
 
     private fun createNotificationChannel() {
