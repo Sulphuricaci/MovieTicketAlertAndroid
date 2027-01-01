@@ -694,3 +694,192 @@ class MainActivity : Activity() {
                         put("theatre", theatre)
                         put("sources", JSONArray(sources))
                    
+                    connection.outputStream.use { output ->
+                        output.write(
+                            body.toString().toByteArray(Charsets.UTF_8)
+                        )
+                    }
+
+                    if (connection.responseCode !in 200..299) {
+                        successful = false
+                    }
+                } catch (e: Exception) {
+                    successful = false
+                } finally {
+                    connection?.disconnect()
+                }
+            }
+
+            runOnUiThread {
+                Toast.makeText(
+                    this,
+                    if (successful) "Backend sync successful"
+                    else "Backend sync failed. Phone alert is saved.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }.start()
+    }
+
+    private fun startMonitoring() {
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+
+        val periodic =
+            PeriodicWorkRequestBuilder<BmsMonitorWorker>(
+                15, TimeUnit.MINUTES
+            )
+                .setConstraints(constraints)
+                .build()
+
+        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
+            BmsMonitorWorker.UNIQUE_WORK,
+            ExistingPeriodicWorkPolicy.UPDATE,
+            periodic
+        )
+
+        val once = OneTimeWorkRequestBuilder<BmsMonitorWorker>()
+            .setConstraints(constraints)
+            .build()
+
+        WorkManager.getInstance(this).enqueue(once)
+    }
+
+    private fun testNotification() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS), 100
+            )
+            return
+        }
+
+        val builder = if (Build.VERSION.SDK_INT >= 26) {
+            Notification.Builder(this, "movie_alerts")
+        } else {
+            Notification.Builder(this)
+        }
+
+        val notification = builder
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("Movie Ticket Alert")
+            .setContentText("Test notification is working.")
+            .setAutoCancel(true)
+            .build()
+
+        getSystemService(NotificationManager::class.java)
+            .notify(1001, notification)
+    }
+
+    private fun chooseCity() {
+        val input = EditText(this).apply {
+            hint = "Enter Telangana city"
+            setText(city)
+            setSingleLine(true)
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("Choose Telangana city")
+            .setItems(
+                (telanganaCities + "Other / Enter city").toTypedArray()
+            ) { _, which ->
+                if (which < telanganaCities.size) {
+                    saveCity(telanganaCities[which])
+                } else {
+                    showCustomCityDialog()
+                }
+            }
+            .setNeutralButton("TYPE CITY") { _, _ ->
+                showCustomCityDialog()
+            }
+            .show()
+    }
+
+    private fun showCustomCityDialog() {
+        val input = EditText(this).apply {
+            hint = "Enter city name"
+            setText(city)
+            setSingleLine(true)
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("Enter city")
+            .setView(input)
+            .setPositiveButton("SAVE") { _, _ ->
+                val value = input.text.toString().trim()
+                if (value.isNotBlank()) saveCity(value)
+            }
+            .setNegativeButton("CANCEL", null)
+            .show()
+    }
+
+    private fun saveCity(value: String) {
+        city = value
+        prefs.edit().putString("city", city).apply()
+        renderTab(currentTab)
+    }
+
+    private fun card(): LinearLayout =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(13), dp(14), dp(13))
+            background = rounded(panel, 15)
+        }
+
+    private fun addText(
+        parent: LinearLayout,
+        value: String,
+        size: Float,
+        color: Int,
+        bold: Boolean
+    ): TextView {
+        val view = TextView(this).apply {
+            text = value
+            textSize = size
+            setTextColor(color)
+            if (bold) typeface = Typeface.DEFAULT_BOLD
+            setLineSpacing(dp(2).toFloat(), 1f)
+        }
+
+        if (parent === page) parent.addView(view)
+        return view
+    }
+
+    private fun makeButton(
+        label: String,
+        color: Int,
+        action: () -> Unit
+    ): Button =
+        Button(this).apply {
+            text = label
+            textSize = 12f
+            isAllCaps = false
+            setTextColor(white)
+            background = rounded(color, 12)
+            setOnClickListener { action() }
+        }
+
+    private fun rounded(
+        color: Int,
+        radius: Int
+    ) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dp(radius).toFloat()
+    }
+
+    private fun addSpace(parent: LinearLayout, height: Int) {
+        parent.addView(spaceView(height))
+    }
+
+    private fun spaceView(height: Int): View =
+        View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(1, dp(height))
+        }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
+    }
+    
