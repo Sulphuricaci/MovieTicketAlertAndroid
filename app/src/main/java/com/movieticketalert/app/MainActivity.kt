@@ -548,6 +548,157 @@ setupTheatreAutocomplete()
         movieSuggestions.visibility = View.VISIBLE
     }
 
+    
+private fun setupTheatreAutocomplete() {
+    theatreInput.addTextChangedListener(object : TextWatcher {
+        override fun beforeTextChanged(
+            s: CharSequence?, start: Int, count: Int, after: Int
+        ) {}
+
+        override fun onTextChanged(
+            s: CharSequence?, start: Int, before: Int, count: Int
+        ) {
+            if (isSelectingTheatre) return
+
+            val query = s?.toString()?.trim() ?: ""
+
+            theatreSearchRunnable?.let {
+                theatreSearchHandler.removeCallbacks(it)
+            }
+
+            if (query.length < 2) {
+                theatreSuggestions.removeAllViews()
+                theatreSuggestions.visibility = View.GONE
+                return
+            }
+
+            theatreSearchRunnable = Runnable {
+                searchTheatres(query)
+            }
+
+            theatreSearchHandler.postDelayed(
+                theatreSearchRunnable!!, 400
+            )
+        }
+
+        override fun afterTextChanged(s: Editable?) {}
+    })
+}
+
+private fun searchTheatres(query: String) {
+    Thread {
+        var connection: HttpURLConnection? = null
+
+        try {
+            val encoded = java.net.URLEncoder.encode(query, "UTF-8")
+            val encodedCity = java.net.URLEncoder.encode(city, "UTF-8")
+
+            val url = URL(
+                "https://movieticketalertandroid.vercel.app/api/theatres?q=$encoded&city=$encodedCity"
+            )
+
+            connection = url.openConnection() as HttpURLConnection
+            connection.requestMethod = "GET"
+            connection.connectTimeout = 15000
+            connection.readTimeout = 15000
+
+            val response = connection.inputStream.bufferedReader().use {
+                it.readText()
+            }
+
+            val json = JSONObject(response)
+            val results = json.optJSONArray("results") ?: JSONArray()
+
+            val theatres = mutableListOf<Pair<String, String>>()
+
+            for (i in 0 until results.length()) {
+                val item = results.optJSONObject(i) ?: continue
+                val name = item.optString("name").trim()
+                val area = item.optString("area").trim()
+
+                if (name.isNotBlank()) {
+                    theatres.add(Pair(name, area))
+                }
+            }
+
+            runOnUiThread {
+                if (theatreInput.text.toString().trim() == query) {
+                    showTheatreSuggestions(theatres)
+                }
+            }
+
+        } catch (e: Exception) {
+            runOnUiThread {
+                if (theatreInput.text.toString().trim() == query) {
+                    theatreSuggestions.removeAllViews()
+                    theatreSuggestions.visibility = View.GONE
+                }
+            }
+        } finally {
+            connection?.disconnect()
+        }
+    }.start()
+}
+
+private fun showTheatreSuggestions(
+    theatres: List<Pair<String, String>>
+) {
+    theatreSuggestions.removeAllViews()
+
+    if (theatres.isEmpty()) {
+        theatreSuggestions.visibility = View.GONE
+        return
+    }
+
+    theatres.forEach { theatre ->
+        val name = theatre.first
+        val area = theatre.second
+
+        val item = TextView(this).apply {
+            text = if (area.isNotBlank()) {
+                "$name  •  $area"
+            } else {
+                name
+            }
+
+            textSize = 14f
+            setTextColor(white)
+            setPadding(dp(14), dp(13), dp(14), dp(13))
+
+            setOnClickListener {
+                isSelectingTheatre = true
+                theatreInput.setText(name)
+                theatreInput.setSelection(theatreInput.text.length)
+                isSelectingTheatre = false
+
+                theatreSuggestions.removeAllViews()
+                theatreSuggestions.visibility = View.GONE
+
+                val keyboard = getSystemService(
+                    INPUT_METHOD_SERVICE
+                ) as android.view.inputmethod.InputMethodManager
+
+                keyboard.hideSoftInputFromWindow(
+                    theatreInput.windowToken, 0
+                )
+            }
+        }
+
+        theatreSuggestions.addView(item)
+
+        val divider = View(this).apply {
+            setBackgroundColor(Color.rgb(52, 58, 72))
+        }
+
+        theatreSuggestions.addView(
+            divider,
+            LinearLayout.LayoutParams(-1, dp(1))
+        )
+    }
+
+    theatreSuggestions.visibility = View.VISIBLE
+}
+
     private fun addTheatre() {
         val name = theatreInput.text.toString().trim()
 
