@@ -37,10 +37,10 @@ export default async function handler(req, res) {
           VALUES (${deviceId}, ${movie}, ${city}, ${source}, ${theatre})
           ON CONFLICT (
             device_id,
-            (lower(movie_name)),
-            (lower(city)),
-            (lower(source)),
-            (lower(theatre))
+            (lower(trim(movie_name))),
+            (lower(trim(city))),
+            (lower(trim(source))),
+            (lower(trim(theatre)))
           ) WHERE active = TRUE
           DO UPDATE SET updated_at = NOW()
           RETURNING id, movie_name, city, source, theatre, active
