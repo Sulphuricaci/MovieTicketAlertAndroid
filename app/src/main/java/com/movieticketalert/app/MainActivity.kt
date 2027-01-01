@@ -376,6 +376,7 @@ class MainActivity : Activity() {
                 testNotification()
             }
         )
+    }
             private fun setupMovieAutocomplete() {
         movieInput.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(
@@ -1014,6 +1015,6 @@ class MainActivity : Activity() {
 
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
-    }
+    
 }
     
