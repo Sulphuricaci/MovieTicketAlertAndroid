@@ -338,18 +338,77 @@ private var isSelectingTheatre = false
     )
     }
 
+    
     private fun showMovies() {
         showHeader()
-        addText(page, "Find your movie", 23f, white, true)
-        addSpace(page, 6)
+
+        addSpace(page, 12)
+
+        val hero = card()
+        hero.setBackground(rounded(tfiRed, 18f))
+
+        hero.addView(
+            addText(
+                LinearLayout(this),
+                "🎞  TFI MOVIE DISCOVERY",
+                11f,
+                gold,
+                true
+            )
+        )
+
+        addSpace(hero, 8)
+
+        hero.addView(
+            addText(
+                LinearLayout(this),
+                "FIND YOUR\nNEXT BLOCKBUSTER",
+                25f,
+                white,
+                true
+            )
+        )
+
+        addSpace(hero, 8)
+
+        hero.addView(
+            addText(
+                LinearLayout(this),
+                "Search movies, choose theatres and create ticket alerts.",
+                13f,
+                white,
+                false
+            )
+        )
+
+        page.addView(hero)
+
+        addSpace(page, 18)
+
         addText(
             page,
-            "Search by movie name and add your preferred theatres.",
-            13f, muted, false
+            "DISCOVER & TRACK",
+            16f,
+            gold,
+            true
         )
-        addSpace(page, 18)
+
+        addSpace(page, 5)
+
+        addText(
+            page,
+            "Your cinema plans, all in one place.",
+            12f,
+            muted,
+            false
+        )
+
+        addSpace(page, 12)
+
         showAlertForm()
-        addSpace(page, 20)
+
+        addSpace(page, 18)
+
         showActiveAlerts()
     }
 
