@@ -404,7 +404,7 @@ class MainActivity : Activity() {
             if (bold) typeface = Typeface.DEFAULT_BOLD
             setLineSpacing(dp(2).toFloat(), 1f)
         }
-        parent.addView(view)
+        if (parent === page) parent.addView(view)
         return view
     }
 
