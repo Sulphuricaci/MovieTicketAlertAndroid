@@ -18,68 +18,69 @@ class BmsMonitorWorker(
 
     companion object {
         const val UNIQUE_WORK = "movie_ticket_monitor"
-        private const val PAGE =
-            "https://in.bookmyshow.com/explore/movies-hyderabad"
+
+        private val PAGES = mapOf(
+            "bms" to "https://in.bookmyshow.com/explore/movies-hyderabad",
+            "district" to "https://www.district.in/movies/Hyderabad-movie-tickets"
+        )
     }
 
     override fun doWork(): Result {
-        return try {
-            val connection = URL(PAGE).openConnection() as HttpURLConnection
-            connection.connectTimeout = 15000
-            connection.readTimeout = 15000
-            connection.requestMethod = "GET"
-            connection.setRequestProperty(
-                "User-Agent",
-                "Mozilla/5.0"
-            )
+        val prefs = applicationContext.getSharedPreferences(
+            "movie_alerts",
+            Context.MODE_PRIVATE
+        )
 
-            val page = connection.inputStream.bufferedReader().use {
-                it.readText()
-            }
-            connection.disconnect()
+        val alerts = prefs.getStringSet("alerts", emptySet()) ?: emptySet()
+        if (alerts.isEmpty()) return Result.success()
 
-            if (page.isBlank()) return Result.retry()
+        var successfulChecks = 0
 
-            val hash = MessageDigest.getInstance("SHA-256")
-                .digest(page.toByteArray())
-                .joinToString("") { "%02x".format(it) }
+        for ((source, pageUrl) in PAGES) {
+            try {
+                val connection = URL(pageUrl).openConnection() as HttpURLConnection
+                connection.connectTimeout = 15000
+                connection.readTimeout = 15000
+                connection.setRequestProperty("User-Agent", "Mozilla/5.0")
 
-            val prefs = applicationContext.getSharedPreferences(
-                "movie_alerts",
-                Context.MODE_PRIVATE
-            )
+                val page = connection.inputStream.bufferedReader().use {
+                    it.readText()
+                }
+                connection.disconnect()
 
-            val oldHash = prefs.getString("bms_page_hash", null)
+                if (page.isBlank()) continue
+                successfulChecks++
 
-            if (oldHash == null) {
-                prefs.edit().putString("bms_page_hash", hash).apply()
-                return Result.success()
-            }
+                val hash = MessageDigest.getInstance("SHA-256")
+                    .digest(page.toByteArray())
+                    .joinToString("") { "%02x".format(it) }
 
-            if (oldHash != hash) {
-                val alerts = prefs.getStringSet("alerts", emptySet()) ?: emptySet()
+                val key = "${source}_page_hash"
+                val oldHash = prefs.getString(key, null)
 
-                alerts.forEach { alert ->
-                    val movieName = alert.substringBefore("|").trim()
+                if (oldHash != null && oldHash != hash) {
+                    for (alert in alerts) {
+                        val movieName = alert.substringBefore("|").trim()
 
-                    if (movieName.isNotEmpty() &&
-                        page.contains(movieName, ignoreCase = true)
-                    ) {
-                        sendNotification(
-                            "Movie listing changed",
-                            "$movieName: BookMyShow Hyderabad page changed. Please check availability."
-                        )
+                        if (movieName.isNotEmpty() &&
+                            page.contains(movieName, ignoreCase = true)
+                        ) {
+                            sendNotification(
+                                "$source listing changed",
+                                "$movieName: Check ticket availability."
+                            )
+                        }
                     }
                 }
 
-                prefs.edit().putString("bms_page_hash", hash).apply()
+                prefs.edit().putString(key, hash).apply()
+
+            } catch (e: Exception) {
+                // Continue checking the other public page.
             }
-
-            Result.success()
-
-        } catch (e: Exception) {
-            Result.retry()
         }
+
+        return if (successfulChecks > 0) Result.success() else Result.retry()
     }
 
     private fun sendNotification(title: String, message: String) {
@@ -88,12 +89,13 @@ class BmsMonitorWorker(
         ) as NotificationManager
 
         if (Build.VERSION.SDK_INT >= 26) {
-            val channel = NotificationChannel(
-                "movie_alerts",
-                "Movie Ticket Alerts",
-                NotificationManager.IMPORTANCE_HIGH
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    "movie_alerts",
+                    "Movie Ticket Alerts",
+                    NotificationManager.IMPORTANCE_HIGH
+                )
             )
-            manager.createNotificationChannel(channel)
         }
 
         val builder = if (Build.VERSION.SDK_INT >= 26) {
@@ -102,16 +104,14 @@ class BmsMonitorWorker(
             Notification.Builder(applicationContext)
         }
 
-        val notification = builder
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle(title)
-            .setContentText(message)
-            .setAutoCancel(true)
-            .build()
-
         manager.notify(
             System.currentTimeMillis().toInt(),
-            notification
+            builder
+                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentTitle(title)
+                .setContentText(message)
+                .setAutoCancel(true)
+                .build()
         )
     }
 }
