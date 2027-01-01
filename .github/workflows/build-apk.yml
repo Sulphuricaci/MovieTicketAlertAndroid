@@ -21,17 +21,15 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Gradle
+      - name: Setup Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
       - name: Check Android Manifest
         run: |
-          echo "Checking AndroidManifest.xml"
           cat -n app/src/main/AndroidManifest.xml
           python3 -c "import xml.etree.ElementTree as ET; ET.parse('app/src/main/AndroidManifest.xml'); print('Manifest XML is valid')"
-
-      - name: Diagnose Manifest Build
-        run: gradle --no-daemon :app:processDebugMainManifest --info --stacktrace
 
       - name: Build APK
         run: gradle --no-daemon assembleDebug
@@ -41,4 +39,3 @@ jobs:
         with:
           name: Movie-Ticket-Alert-APK
           path: app/build/outputs/apk/debug/app-debug.apk
-          
