@@ -78,10 +78,24 @@ private var isSelectingTheatre = false
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        if (com.google.firebase.auth.FirebaseAuth.getInstance().currentUser == null) {
+            startActivity(android.content.Intent(this, LoginActivity::class.java))
+            finish()
+            return
+        }
+
         city = prefs.getString("city", "Hyderabad") ?: "Hyderabad"
         savedAlerts.addAll(
             prefs.getStringSet("alerts", emptySet()) ?: emptySet()
         )
+        CloudAccountSync.restoreAlerts(this) { cloudAlerts ->
+            if (cloudAlerts.isNotEmpty()) {
+                savedAlerts.addAll(cloudAlerts)
+                persistAlerts()
+                renderTab("Home")
+                startMonitoring()
+            }
+        }
 
         createNotificationChannel()
         registerForRemotePush()
@@ -1349,6 +1363,7 @@ private fun showTheatreSuggestions(
                         deactivateBackendAlert(alert)
                         savedAlerts.remove(alert)
                         persistAlerts()
+                        CloudAccountSync.syncAlerts(this@MainActivity, savedAlerts.toSet())
                         renderTab(currentTab)
 
                         if (savedAlerts.isEmpty()) {
@@ -1713,6 +1728,7 @@ private fun showTheatreSuggestions(
         )
 
         persistAlerts()
+        CloudAccountSync.syncAlerts(this, savedAlerts.toSet())
         syncAlertToBackend(name, places, sources)
         startMonitoring()
 
