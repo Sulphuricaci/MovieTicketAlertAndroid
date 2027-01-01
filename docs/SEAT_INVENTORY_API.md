@@ -42,3 +42,20 @@ The device ID must match the device that owns the active alert.
 ## Important
 
 This API stores observations supplied by an authorized inventory collector. It does not log in to BookMyShow or District, scrape their pages, poll either provider, or send Android push notifications by itself. A permitted live inventory source and a notification worker still need to be connected.
+
+
+## Push notification setup
+
+The Android app registers its Firebase Cloud Messaging token with `POST /api/register-device` when it starts and whenever Firebase rotates the token. The database migration creates `device_push_tokens`.
+
+To enable server-to-device delivery:
+
+1. In Firebase Console for project `movieticketalert`, enable Firebase Cloud Messaging.
+2. Create/download a Firebase Admin SDK service-account JSON for the same project. Keep it private.
+3. In Vercel → Project → Settings → Environment Variables, add `FIREBASE_SERVICE_ACCOUNT` with the **entire JSON file contents** as its value (Production; Preview too if used), then redeploy. Never commit this JSON or share it in chat.
+4. After deploying the updated `api/setup-db.js`, run `https://movieticketalertandroid.vercel.app/api/setup-db` once to create the device-token table.
+5. Install the latest APK and open the app once. Allow notifications; the app will register its FCM token.
+
+When a submitted seat snapshot changes a previously non-available seat to `available`, the API sends a push to the registered device. Repeating the same `available` snapshot does not trigger another push. Push delivery requires both a registered Android token and `FIREBASE_SERVICE_ACCOUNT`.
+
+This pipeline only sends alerts for seat snapshots posted by an authorized collector. It does not itself collect live BookMyShow or District inventory.
