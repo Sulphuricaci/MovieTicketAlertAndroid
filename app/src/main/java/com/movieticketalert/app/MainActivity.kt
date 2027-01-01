@@ -1166,24 +1166,100 @@ private fun showTheatreSuggestions(
         addSpace(page, 12)
     }
 
-        private fun showEvents() {
+        
+    private fun showEvents() {
         showHeader()
-        addText(page, "Live Events", 24f, white, true)
-        addSpace(page, 8)
 
-        val box = card()
-        box.addView(addText(
-            LinearLayout(this),
-            "Concerts • Sports • Live shows",
-            16f, white, true
-        ))
-        box.addView(addText(
-            LinearLayout(this),
-            "Live event discovery will be added later.",
-            13f, muted, false
-        ))
-        page.addView(box)
+        addSpace(page, 12)
+
+        val hero = card()
+        hero.setBackground(rounded(tfiRed, 18f))
+
+        hero.addView(
+            addText(
+                LinearLayout(this),
+                "✨  BEYOND THE BIG SCREEN",
+                11f,
+                gold,
+                true
+            )
+        )
+
+        addSpace(hero, 10)
+
+        hero.addView(
+            addText(
+                LinearLayout(this),
+                "LIVE THE\nCINEMA MAGIC",
+                26f,
+                white,
+                true
+            )
+        )
+
+        addSpace(hero, 8)
+
+        hero.addView(
+            addText(
+                LinearLayout(this),
+                "Discover unforgettable entertainment experiences.",
+                13f,
+                white,
+                false
+            )
+        )
+
+        page.addView(hero)
+
+        addSpace(page, 18)
+
+        addText(
+            page,
+            "EXPLORE LIVE EXPERIENCES",
+            16f,
+            gold,
+            true
+        )
+
+        addSpace(page, 10)
+
+        val events = listOf(
+            Pair("🎤", "LIVE CONCERTS"),
+            Pair("🏆", "SPORTS EVENTS"),
+            Pair("🎭", "STAGE SHOWS"),
+            Pair("🌟", "SPECIAL EVENTS")
+        )
+
+        events.forEach { event ->
+            val box = card()
+
+            box.addView(
+                addText(
+                    LinearLayout(this),
+                    event.first + "   " + event.second,
+                    16f,
+                    white,
+                    true
+                )
+            )
+
+            addSpace(box, 5)
+
+            box.addView(
+                addText(
+                    LinearLayout(this),
+                    "More experiences coming soon.",
+                    12f,
+                    muted,
+                    false
+                )
+            )
+
+            page.addView(box)
+            addSpace(page, 9)
+        }
     }
+
 
     private fun showProfile() {
         showHeader()
