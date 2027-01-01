@@ -181,7 +181,8 @@ object DistrictAvailabilityChecker {
                         date = date,
                         time = session.optString("showTimeText"),
                         seats = availableSeats,
-                        bookable = availableSeats != 0,
+                        bookable = (availableSeats != null && availableSeats > 0) ||
+    areas.any { it.available > 0 },
                         language = session.optString("lang"),
                         format = session.optString("scrnFmt"),
                         areas = areas,
