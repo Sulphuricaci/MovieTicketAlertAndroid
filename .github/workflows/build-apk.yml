@@ -12,6 +12,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      SIGNING_KEY_AVAILABLE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -32,7 +34,7 @@ jobs:
           python3 -c "import xml.etree.ElementTree as ET; ET.parse('app/src/main/AndroidManifest.xml'); ET.parse('app/src/main/res/xml/file_paths.xml'); print('Android XML is valid')"
 
       - name: Prepare release signing key
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        if: ${{ env.SIGNING_KEY_AVAILABLE != '' }}
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -46,11 +48,11 @@ jobs:
           echo "ANDROID_STORE_PASSWORD=$ANDROID_STORE_PASSWORD" >> "$GITHUB_ENV"
 
       - name: Build signed release APK
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        if: ${{ env.SIGNING_KEY_AVAILABLE != '' }}
         run: gradle --no-daemon assembleRelease
 
       - name: Publish latest app release
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        if: ${{ env.SIGNING_KEY_AVAILABLE != '' }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
@@ -61,11 +63,11 @@ jobs:
           files: app/build/outputs/apk/release/app-release.apk
 
       - name: Build debug APK (until release signing is configured)
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 == '' }}
+        if: ${{ env.SIGNING_KEY_AVAILABLE == '' }}
         run: gradle --no-daemon assembleDebug
 
       - name: Upload debug APK artifact
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 == '' }}
+        if: ${{ env.SIGNING_KEY_AVAILABLE == '' }}
         uses: actions/upload-artifact@v4
         with:
           name: Movie-Ticket-Alert-APK-debug-only
