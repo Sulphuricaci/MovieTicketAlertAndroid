@@ -57,10 +57,36 @@ export default async function handler(req, res) {
       WHERE active = TRUE
     `;
 
+    // Seat-level inventory history. This stores only observations supplied by
+    // an authorized inventory integration; it does not scrape booking pages.
+    await sql`
+      CREATE TABLE IF NOT EXISTS seat_inventory (
+        id BIGSERIAL PRIMARY KEY,
+        alert_id BIGINT NOT NULL REFERENCES movie_alerts(id) ON DELETE CASCADE,
+        show_key TEXT NOT NULL,
+        show_date DATE,
+        show_time TEXT,
+        section_name TEXT,
+        seat_row TEXT NOT NULL,
+        seat_number TEXT NOT NULL,
+        seat_status TEXT NOT NULL CHECK (seat_status IN ('available', 'sold', 'blocked', 'unknown')),
+        price NUMERIC(10,2),
+        currency TEXT NOT NULL DEFAULT 'INR',
+        observed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        UNIQUE (alert_id, show_key, seat_row, seat_number)
+      )
+    `;
+
+    await sql`
+      CREATE INDEX IF NOT EXISTS seat_inventory_available_idx
+      ON seat_inventory (alert_id, show_key, seat_status, observed_at DESC)
+    `;
+
     return res.status(200).json({
       ok: true,
       database: "connected",
       schema: "ready",
+      seatInventory: "ready",
       table: "movie_alerts",
       deviceId: "ready"
     });
