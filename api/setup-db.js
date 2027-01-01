@@ -57,6 +57,14 @@ export default async function handler(req, res) {
       WHERE active = TRUE
     `;
 
+    await sql`
+      CREATE TABLE IF NOT EXISTS device_push_tokens (
+        device_id TEXT PRIMARY KEY,
+        fcm_token TEXT NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+
     // Seat-level inventory history. This stores only observations supplied by
     // an authorized inventory integration; it does not scrape booking pages.
     await sql`
