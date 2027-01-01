@@ -693,7 +693,7 @@ class MainActivity : Activity() {
                         put("city", city)
                         put("theatre", theatre)
                         put("sources", JSONArray(sources))
-                   
+                   }
                     connection.outputStream.use { output ->
                         output.write(
                             body.toString().toByteArray(Charsets.UTF_8)
