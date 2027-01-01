@@ -36,7 +36,7 @@ class BmsMonitorWorker(
             Context.MODE_PRIVATE
         )
 
-        val alerts = syncBackendAlerts(prefs)
+        val alerts = prefs.getStringSet("alerts", emptySet())?.toSet() ?: emptySet()
         if (alerts.isEmpty()) return Result.success()
 
         // Build unique source + city checks from saved alerts.
