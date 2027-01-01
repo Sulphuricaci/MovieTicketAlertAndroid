@@ -23,13 +23,9 @@ class BmsMonitorWorker(
     params: WorkerParameters
 ) : Worker(context, params) {
 
+    
     companion object {
         const val UNIQUE_WORK = "movie_ticket_monitor"
-
-        private val PAGES = mapOf(
-            "BookMyShow" to "https://in.bookmyshow.com/explore/movies-hyderabad",
-            "District" to "https://www.district.in/movies/Hyderabad-movie-tickets"
-        )
     }
 
     override fun doWork(): Result {
@@ -41,19 +37,74 @@ class BmsMonitorWorker(
         val alerts = prefs.getStringSet("alerts", emptySet()) ?: emptySet()
         if (alerts.isEmpty()) return Result.success()
 
+        // Build unique source + city checks from saved alerts.
+        val targets = linkedMapOf<String, Triple<String, String, String>>()
+
+        for (alert in alerts) {
+            val parts = alert.split("|", limit = 4)
+            val city = parts.getOrElse(3) { "Hyderabad" }.trim()
+
+            val citySlug = when (city.lowercase(Locale.ROOT)) {
+                "hyderabad" -> "hyderabad"
+                "warangal", "hanamkonda", "hanumakonda" -> "warangal"
+                else -> null
+            } ?: continue
+
+            val selectedSources = parts.getOrElse(2) {
+                "BookMyShow, District"
+            }.split(",").map { it.trim() }
+
+            for (source in selectedSources) {
+                val pageUrl = when (source) {
+                    "BookMyShow" -> when (citySlug) {
+                        "hyderabad" ->
+                            "https://in.bookmyshow.com/explore/movies-hyderabad"
+                        "warangal" ->
+                            "https://in.bookmyshow.com/explore/movies-warangal"
+                        else -> null
+                    }
+
+                    "District" -> when (citySlug) {
+                        "hyderabad" ->
+                            "https://www.district.in/movies/Hyderabad-movie-tickets"
+                        "warangal" ->
+                            "https://www.district.in/movies/warangal-movie-tickets"
+                        else -> null
+                    }
+
+                    else -> null
+                } ?: continue
+
+                val key = "${source}_$citySlug"
+                targets[key] = Triple(source, citySlug, pageUrl)
+            }
+        }
+
         var successfulChecks = 0
 
-        for ((source, pageUrl) in PAGES) {
+        for ((key, target) in targets) {
+            val source = target.first
+            val citySlug = target.second
+            val pageUrl = target.third
+
             try {
-                val connection = URL(pageUrl).openConnection() as HttpURLConnection
+                val connection =
+                    URL(pageUrl).openConnection() as HttpURLConnection
+
                 connection.connectTimeout = 15000
                 connection.readTimeout = 15000
                 connection.setRequestProperty("User-Agent", "Mozilla/5.0")
 
-                val page = connection.inputStream.bufferedReader().use {
-                    it.readText()
+                val page = try {
+                    if (connection.responseCode !in 200..299) {
+                        continue
+                    }
+                    connection.inputStream.bufferedReader().use {
+                        it.readText()
+                    }
+                } finally {
+                    connection.disconnect()
                 }
-                connection.disconnect()
 
                 if (page.isBlank()) continue
                 successfulChecks++
@@ -62,24 +113,39 @@ class BmsMonitorWorker(
                     .digest(page.toByteArray())
                     .joinToString("") { "%02x".format(it) }
 
-                val key = "${source}_page_hash"
-                val oldHash = prefs.getString(key, null)
+                val hashKey = "${key}_page_hash"
+                val oldHash = prefs.getString(hashKey, null)
 
+                // First successful check stores a baseline.
+                // Later page changes trigger a verification notification.
                 if (oldHash != null && oldHash != hash) {
                     for (alert in alerts) {
-                        val parts = alert.split("|", limit = 3)
+                        val parts = alert.split("|", limit = 4)
 
-                        val movieName = parts.getOrElse(0) { "" }.trim()
+                        val movieName =
+                            parts.getOrElse(0) { "" }.trim()
+
                         val selectedTheatres =
                             parts.getOrElse(1) { "Not specified" }.trim()
 
-                        // Old saved alerts without a source field
-                        // continue monitoring both sources.
                         val selectedSources = parts.getOrElse(2) {
                             "BookMyShow, District"
                         }.split(",").map { it.trim() }
 
+                        val alertCity = parts.getOrElse(3) {
+                            "Hyderabad"
+                        }.trim()
+
+                        val alertCitySlug =
+                            when (alertCity.lowercase(Locale.ROOT)) {
+                                "hyderabad" -> "hyderabad"
+                                "warangal", "hanamkonda", "hanumakonda" ->
+                                    "warangal"
+                                else -> null
+                            }
+
                         if (
+                            alertCitySlug == citySlug &&
                             selectedSources.contains(source) &&
                             movieName.isNotEmpty() &&
                             page.contains(movieName, ignoreCase = true)
@@ -94,10 +160,10 @@ class BmsMonitorWorker(
                     }
                 }
 
-                prefs.edit().putString(key, hash).apply()
+                prefs.edit().putString(hashKey, hash).apply()
 
             } catch (e: Exception) {
-                // Continue checking the other source.
+                // Continue checking other city/source pages.
             }
         }
 
@@ -107,6 +173,7 @@ class BmsMonitorWorker(
             Result.retry()
         }
     }
+
 
     private fun sendDetailedNotification(
         source: String,
