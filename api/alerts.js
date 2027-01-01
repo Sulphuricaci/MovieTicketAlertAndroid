@@ -1,0 +1,82 @@
+import { neon } from "@neondatabase/serverless";
+
+export default async function handler(req, res) {
+  res.setHeader("Cache-Control", "no-store");
+
+  try {
+    const sql = neon(process.env.DATABASE_URL);
+
+    if (req.method === "POST") {
+      const body = typeof req.body === "string"
+        ? JSON.parse(req.body)
+        : req.body;
+
+      const deviceId = String(body?.device_id || "").trim();
+      const movie = String(body?.movie_name || "").trim();
+      const city = String(body?.city || "").trim();
+      const theatre = String(body?.theatre || "").trim();
+      const sources = Array.isArray(body?.sources)
+        ? body.sources
+        : [];
+
+      if (!deviceId || !movie || !city || !theatre || !sources.length) {
+        return res.status(400).json({
+          ok: false,
+          error: "Required fields missing"
+        });
+      }
+
+      const inserted = [];
+
+      for (const item of sources) {
+        const source = String(item).trim();
+
+        if (!["BookMyShow", "District"].includes(source)) continue;
+
+        const rows = await sql`
+          INSERT INTO movie_alerts
+          (device_id, movie_name, city, source, theatre)
+          VALUES (${deviceId}, ${movie}, ${city}, ${source}, ${theatre})
+          RETURNING id, movie_name, city, source, theatre, active
+        `;
+
+        inserted.push(rows[0]);
+      }
+
+      return res.status(201).json({
+        ok: true,
+        saved: inserted.length,
+        alerts: inserted
+      });
+    }
+
+    if (req.method === "GET") {
+      const deviceId = String(req.query?.device_id || "").trim();
+
+      if (!deviceId) {
+        return res.status(400).json({
+          ok: false,
+          error: "device_id required"
+        });
+      }
+
+      const alerts = await sql`
+        SELECT id, movie_name, city, source, theatre, active
+        FROM movie_alerts
+        WHERE device_id = ${deviceId}
+        AND active = TRUE
+        ORDER BY created_at DESC
+      `;
+
+      return res.status(200).json({ ok: true, alerts });
+    }
+
+    res.setHeader("Allow", "GET, POST");
+    return res.status(405).json({ ok: false });
+  } catch (error) {
+    return res.status(500).json({
+      ok: false,
+      error: "Database operation failed"
+    });
+  }
+}
