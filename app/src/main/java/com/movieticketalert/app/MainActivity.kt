@@ -136,48 +136,64 @@ private var isSelectingTheatre = false
     }
 
     private fun buildBottomNav(): View {
-        val nav = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setBackgroundColor(Color.rgb(20, 24, 35))
-            setPadding(dp(4), dp(7), dp(4), dp(5))
-        }
-
-        listOf("Home", "Movies", "Live Events", "Profile").forEach { tab ->
-            val item = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                setPadding(dp(5), dp(3), dp(5), dp(3))
-            }
-
-            val symbol = when (tab) {
-                "Home" -> "⌂"
-                "Movies" -> "▣"
-                "Live Events" -> "♫"
-                else -> "●"
-            }
-
-            item.addView(TextView(this).apply {
-                text = symbol
-                textSize = 20f
-                gravity = Gravity.CENTER
-                setTextColor(if (currentTab == tab) accent else muted)
-            })
-
-            item.addView(TextView(this).apply {
-                text = tab
-                textSize = 10f
-                gravity = Gravity.CENTER
-                setTextColor(if (currentTab == tab) white else muted)
-            })
-
-            item.setOnClickListener { renderTab(tab) }
-            nav.addView(item, LinearLayout.LayoutParams(0, -1, 1f))
-        }
-
-        return nav
+    private fun buildBottomNav(): View {
+    val nav = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER
+        setBackgroundColor(Color.rgb(16, 13, 20))
+        setPadding(dp(5), dp(9), dp(5), dp(8))
+        elevation = dp(12).toFloat()
     }
 
+    val tabs = listOf(
+        Triple("Home", "⌂", "HOME"),
+        Triple("Movies", "🎬", "MOVIES"),
+        Triple("Live Events", "♫", "EVENTS"),
+        Triple("Profile", "●", "PROFILE")
+    )
+
+    tabs.forEach { (tab, symbol, label) ->
+        val selected = currentTab == tab
+
+        val item = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(4), dp(5), dp(4), dp(5))
+            background = if (selected) {
+                rounded(Color.rgb(48, 25, 28), 14)
+            } else {
+                null
+            }
+        }
+
+        item.addView(TextView(this).apply {
+            text = symbol
+            textSize = 21f
+            gravity = Gravity.CENTER
+            setTextColor(if (selected) gold else muted)
+        })
+
+        item.addView(TextView(this).apply {
+            text = label
+            textSize = 9f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            letterSpacing = 0.08f
+            gravity = Gravity.CENTER
+            setTextColor(if (selected) gold else muted)
+        })
+
+        item.setOnClickListener {
+            renderTab(tab)
+        }
+
+        nav.addView(
+            item,
+            LinearLayout.LayoutParams(0, -1, 1f)
+        )
+    }
+
+    return nav
+    }
     private fun renderTab(tab: String) {
         currentTab = tab
         page.removeAllViews()
