@@ -1,15 +1,22 @@
+
 package com.movieticketalert.app
 
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class BmsMonitorWorker(
     context: Context,
@@ -20,8 +27,8 @@ class BmsMonitorWorker(
         const val UNIQUE_WORK = "movie_ticket_monitor"
 
         private val PAGES = mapOf(
-            "bms" to "https://in.bookmyshow.com/explore/movies-hyderabad",
-            "district" to "https://www.district.in/movies/Hyderabad-movie-tickets"
+            "BookMyShow" to "https://in.bookmyshow.com/explore/movies-hyderabad",
+            "District" to "https://www.district.in/movies/Hyderabad-movie-tickets"
         )
     }
 
@@ -43,9 +50,7 @@ class BmsMonitorWorker(
                 connection.readTimeout = 15000
                 connection.setRequestProperty("User-Agent", "Mozilla/5.0")
 
-                val page = connection.inputStream.bufferedReader().use {
-                    it.readText()
-                }
+                val page = connection.inputStream.bufferedReader().use { it.readText() }
                 connection.disconnect()
 
                 if (page.isBlank()) continue
@@ -60,14 +65,19 @@ class BmsMonitorWorker(
 
                 if (oldHash != null && oldHash != hash) {
                     for (alert in alerts) {
-                        val movieName = alert.substringBefore("|").trim()
+                        val parts = alert.split("|", limit = 2)
+                        val movieName = parts[0].trim()
+                        val selectedTheatres =
+                            parts.getOrElse(1) { "Not specified" }.trim()
 
                         if (movieName.isNotEmpty() &&
                             page.contains(movieName, ignoreCase = true)
                         ) {
-                            sendNotification(
-                                "$source listing changed",
-                                "$movieName: Check ticket availability."
+                            sendDetailedNotification(
+                                source,
+                                movieName,
+                                selectedTheatres,
+                                pageUrl
                             )
                         }
                     }
@@ -83,7 +93,12 @@ class BmsMonitorWorker(
         return if (successfulChecks > 0) Result.success() else Result.retry()
     }
 
-    private fun sendNotification(title: String, message: String) {
+    private fun sendDetailedNotification(
+        source: String,
+        movieName: String,
+        selectedTheatres: String,
+        pageUrl: String
+    ) {
         val manager = applicationContext.getSystemService(
             Context.NOTIFICATION_SERVICE
         ) as NotificationManager
@@ -98,20 +113,59 @@ class BmsMonitorWorker(
             )
         }
 
+        val openBookingPage = Intent(
+            Intent.ACTION_VIEW,
+            Uri.parse(pageUrl)
+        ).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+        }
+
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+            if (Build.VERSION.SDK_INT >= 23)
+                PendingIntent.FLAG_IMMUTABLE else 0
+
+        val pendingIntent = PendingIntent.getActivity(
+            applicationContext,
+            (source + movieName).hashCode(),
+            openBookingPage,
+            flags
+        )
+
+        val updatedAt = SimpleDateFormat(
+            "dd MMM yyyy, hh:mm a",
+            Locale.getDefault()
+        ).format(Date())
+
+        val fullMessage = """
+Movie: $movieName
+Theatre selection: $selectedTheatres
+Status: Public $source listing page changed — please verify.
+Seats: Not provided by public listing.
+Available count: Not provided by public listing.
+Updated: $updatedAt
+Booking: $pageUrl
+
+Note: Page change does not confirm ticket availability.
+        """.trimIndent()
+
         val builder = if (Build.VERSION.SDK_INT >= 26) {
             Notification.Builder(applicationContext, "movie_alerts")
         } else {
             Notification.Builder(applicationContext)
         }
 
+        val notification = builder
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("🎬 Movie Ticket Alert • $source")
+            .setContentText("$movieName: Listing changed — tap to check")
+            .setStyle(Notification.BigTextStyle().bigText(fullMessage))
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+            .build()
+
         manager.notify(
-            System.currentTimeMillis().toInt(),
-            builder
-                .setSmallIcon(android.R.drawable.ic_dialog_info)
-                .setContentTitle(title)
-                .setContentText(message)
-                .setAutoCancel(true)
-                .build()
+            (source + movieName).hashCode(),
+            notification
         )
     }
 }
