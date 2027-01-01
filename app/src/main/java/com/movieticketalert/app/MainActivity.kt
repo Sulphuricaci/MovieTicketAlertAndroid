@@ -107,8 +107,13 @@ private var isSelectingTheatre = false
                 prefs.edit().putString("device_id", it).apply()
             }
 
+        prefs.edit().putString("push_registration_status", "Getting Firebase token…").apply()
         com.google.firebase.messaging.FirebaseMessaging.getInstance().token
             .addOnSuccessListener { token ->
+                prefs.edit()
+                    .putString("push_token_suffix", token.takeLast(8))
+                    .putString("push_registration_status", "Token received; registering with server…")
+                    .apply()
                 Thread {
                     var connection: HttpURLConnection? = null
                     try {
@@ -126,18 +131,43 @@ private var isSelectingTheatre = false
                             it.write(body.toByteArray(Charsets.UTF_8))
                         }
                         val status = connection.responseCode
-                        if (status !in 200..299) {
-                            android.util.Log.w("MovieTicketPush", "Token registration failed: HTTP $status")
+                        val response = (if (status in 200..299) connection.inputStream else connection.errorStream)
+                            ?.bufferedReader()?.use { it.readText() } ?: ""
+                        val successful = status in 200..299
+                        prefs.edit()
+                            .putString("push_registration_status",
+                                if (successful) "Registered with server (HTTP $status)"
+                                else "Server registration failed (HTTP $status)")
+                            .putLong("push_registration_time", System.currentTimeMillis())
+                            .putString("push_registration_response", response.take(300))
+                            .apply()
+                        android.util.Log.i("MovieTicketPush", "Token registration HTTP $status: $response")
+                        runOnUiThread {
+                            if (currentTab == "Profile") renderTab("Profile")
+                            Toast.makeText(this, if (successful) "Remote push registration successful"
+                                else "Remote push registration failed: HTTP $status", Toast.LENGTH_LONG).show()
                         }
                     } catch (error: Exception) {
+                        prefs.edit()
+                            .putString("push_registration_status", "Registration error: ${error.javaClass.simpleName}")
+                            .putLong("push_registration_time", System.currentTimeMillis())
+                            .apply()
                         android.util.Log.e("MovieTicketPush", "Token registration error", error)
+                        runOnUiThread {
+                            if (currentTab == "Profile") renderTab("Profile")
+                        }
                     } finally {
                         connection?.disconnect()
                     }
                 }.start()
             }
             .addOnFailureListener { error ->
+                prefs.edit()
+                    .putString("push_registration_status", "Firebase token error: ${error.message ?: "unknown"}")
+                    .putLong("push_registration_time", System.currentTimeMillis())
+                    .apply()
                 android.util.Log.e("MovieTicketPush", "FCM token unavailable", error)
+                if (currentTab == "Profile") renderTab("Profile")
             }
     }
 
@@ -1441,6 +1471,32 @@ private fun showTheatreSuggestions(
         )
 
         page.addView(cityBox)
+
+        addSpace(page, 12)
+
+        val pushCard = card()
+        pushCard.addView(addText(LinearLayout(this), "📲  REMOTE PUSH DIAGNOSTICS", 14f, gold, true))
+        addSpace(pushCard, 7)
+        val pushStatus = prefs.getString("push_registration_status", "Not checked yet") ?: "Not checked yet"
+        val tokenSuffix = prefs.getString("push_token_suffix", null)
+        val checkedAt = prefs.getLong("push_registration_time", 0L)
+        val checkedText = if (checkedAt > 0L) {
+            java.text.DateFormat.getDateTimeInstance().format(java.util.Date(checkedAt))
+        } else {
+            "No registration attempt recorded"
+        }
+        pushCard.addView(addText(LinearLayout(this), "Status: $pushStatus", 12f, white, true))
+        addSpace(pushCard, 4)
+        pushCard.addView(addText(LinearLayout(this),
+            "Token: ${if (tokenSuffix.isNullOrBlank()) "not received" else "…$tokenSuffix"}",
+            11f, muted, false))
+        pushCard.addView(addText(LinearLayout(this), "Last attempt: $checkedText", 11f, muted, false))
+        addSpace(pushCard, 8)
+        pushCard.addView(makeButton("RETRY PUSH REGISTRATION", tfiRed) {
+            registerForRemotePush()
+            Toast.makeText(this, "Checking Firebase token and registering…", Toast.LENGTH_SHORT).show()
+        })
+        page.addView(pushCard)
 
         addSpace(page, 12)
 
