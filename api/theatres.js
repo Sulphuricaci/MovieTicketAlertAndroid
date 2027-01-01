@@ -56,8 +56,9 @@ export default function handler(req, res) {
 
   const query = String(req.query?.q || "").trim().toLowerCase();
   const city = String(req.query?.city || "").trim().toLowerCase();
+  const all = String(req.query?.all || "") === "1";
 
-  if (query.length < 2) {
+  if (!all && query.length < 2) {
     return res.status(200).json({ ok: true, results: [] });
   }
 
@@ -67,11 +68,11 @@ export default function handler(req, res) {
 
   const results = theatres
     .filter(item => !cityKey || item.city.toLowerCase() === cityKey)
-    .filter(item =>
+    .filter(item => all ||
       item.name.toLowerCase().includes(query) ||
       item.area.toLowerCase().includes(query)
     )
-    .slice(0, 15);
+    .slice(0, all ? 500 : 15);
 
   return res.status(200).json({ ok: true, results });
 }
