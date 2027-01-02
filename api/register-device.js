@@ -1,3 +1,4 @@
+import { ownsDevice } from "./_auth.js";
 import { neon } from "@neondatabase/serverless";
 
 function clean(value, max = 3000) {
@@ -18,6 +19,7 @@ export default async function handler(req, res) {
       return res.status(400).json({ ok: false, error: "Valid device_id and fcm_token required" });
     }
     const sql = neon(process.env.DATABASE_URL);
+    if (!(await ownsDevice(req, res, sql, deviceId))) return;
     const rows = await sql`
       INSERT INTO device_push_tokens (device_id, fcm_token, updated_at)
       VALUES (${deviceId}, ${token}, NOW())

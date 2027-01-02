@@ -43,6 +43,7 @@ class MovieTicketMessagingService : FirebaseMessagingService() {
                     readTimeout = 15000
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("Authorization", AuthToken.header())
                 }
                 val body = JSONObject().put("device_id", deviceId)
                     .put("fcm_token", token).toString()

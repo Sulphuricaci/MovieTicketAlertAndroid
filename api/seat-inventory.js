@@ -1,3 +1,4 @@
+import { ownsDevice } from "./_auth.js";
 import { neon } from "@neondatabase/serverless";
 
 const STATUSES = new Set(["available", "sold", "blocked", "unknown"]);
@@ -170,6 +171,7 @@ export default async function handler(req, res) {
       if (!deviceId) {
         return res.status(400).json({ ok: false, error: "device_id required" });
       }
+      if (!(await ownsDevice(req, res, sql, deviceId))) return;
 
       if (Number.isSafeInteger(alertId) && alertId > 0 && showKey) {
         const rows = await sql`

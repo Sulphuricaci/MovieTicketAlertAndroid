@@ -162,6 +162,7 @@ private var isSelectingTheatre = false
                             readTimeout = 15000
                             doOutput = true
                             setRequestProperty("Content-Type", "application/json")
+                            setRequestProperty("Authorization", AuthToken.header())
                         }
                         val body = JSONObject().put("device_id", deviceId)
                             .put("fcm_token", token).toString()
@@ -1725,8 +1726,11 @@ private fun showTheatreSuggestions(
                 .setTitle("Sign out?")
                 .setMessage("Your cloud-saved alerts remain linked to your account.")
                 .setPositiveButton("SIGN OUT") { _, _ ->
+                    Thread {
+                        val auth = runCatching { AuthToken.header() }.getOrNull()
+                        runOnUiThread {
                     WorkManager.getInstance(this).cancelAllWork()
-                    savedAlerts.forEach { deactivateBackendAlert(it) }
+                    savedAlerts.forEach { deactivateBackendAlert(it, auth) }
                     savedAlerts.clear()
                     clearLocalAccountData()
                     com.google.firebase.auth.FirebaseAuth.getInstance().signOut()
@@ -1735,6 +1739,8 @@ private fun showTheatreSuggestions(
                             startActivity(android.content.Intent(this, LoginActivity::class.java))
                             finish()
                         }
+                        }
+                    }.start()
                 }
                 .setNegativeButton("CANCEL", null)
                 .show()
@@ -1874,7 +1880,7 @@ private fun showTheatreSuggestions(
     }
 
 
-    private fun deactivateBackendAlert(alert: String) {
+    private fun deactivateBackendAlert(alert: String, auth: String? = null) {
         val parts = alert.split("|", limit = 4)
         if (parts.size < 4) return
 
@@ -1897,6 +1903,7 @@ private fun showTheatreSuggestions(
                             readTimeout = 12000
                             doOutput = true
                             setRequestProperty("Content-Type", "application/json")
+                            setRequestProperty("Authorization", auth ?: AuthToken.header())
                         }
 
                         val body = JSONObject().apply {
